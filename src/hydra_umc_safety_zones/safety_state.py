@@ -30,6 +30,7 @@ from hydra_umc_safety_zones.robot_body import (
     RobotBodyError,
     RobotBodySettings,
     check_body_breaches,
+    split_self_detections,
 )
 from hydra_umc_safety_zones.separation_eval import separation_report
 from hydra_umc_safety_zones.zones import ZoneLevel, ZoneSet, scale_zones_for_velocity
@@ -76,13 +77,15 @@ def collect_breaches(
     switch the feature on, and a detection whose id starts with ``robot:`` is refused so that no stop request can be attributed to the wrong part.
     """
     scaled = scale_zones_for_velocity(zone_set.zones, tool_velocity_mps, zone_set.separation)
+    settings = zone_set.robot_body
+    detected = objects
+    objects, _own_links = split_self_detections(objects, body, settings)
     breaches = check_breaches(scaled, objects)
     if body is None:
         return breaches
-    settings = zone_set.robot_body
     if settings is None or not settings.enabled:
         raise RobotBodyError("a robot body was given but the zones file does not switch it on (geometry.robot_body)")
-    clash = sorted(o.object_id for o in objects if o.object_id.startswith(BODY_OBJECT_PREFIX))
+    clash = sorted(o.object_id for o in detected if o.object_id.startswith(BODY_OBJECT_PREFIX))
     if clash:
         raise RobotBodyError(f"detection id(s) {clash} start with {BODY_OBJECT_PREFIX!r}, which is reserved for the parts of the robot")
     return breaches + check_body_breaches(scaled, body, settings)

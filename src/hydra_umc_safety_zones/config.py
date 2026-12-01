@@ -243,7 +243,7 @@ def parse_zone_set(raw: dict) -> ZoneSet:
     )
 
 
-_BODY_SETTING_FIELDS = ("enabled", "required", "resolution_m", "margin_m", "max_segments", "max_pieces_per_segment")
+_BODY_SETTING_FIELDS = ("enabled", "required", "resolution_m", "margin_m", "max_segments", "max_pieces_per_segment", "self_filter", "self_filter_margin_m")
 
 
 def parse_body_settings(geometry: object) -> RobotBodySettings:
