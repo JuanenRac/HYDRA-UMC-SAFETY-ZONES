@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **The arm is not detected as an intruder, off by default (`geometry.robot_body.self_filter`, `self_filter_margin_m`):** with a robot body in the request, a detection whose whole sphere lies inside the capsule of one link is the robot seen by its own camera and is left out of the intrusion check; anything that sticks out of a link, or is only near it, is kept, and the body itself is still compared with the zones. Eight new tests in `tests/test_robot_body.py`; nothing was tried with a real camera or robot.
+
 - **The README says that a real stop requester exists:** the default still records and sends nothing; an optional CAN configuration, off by default and never run on a real bus, sends the stop frame.
 
 - **`GET /state` no longer serves an old verdict:** a verdict that no check renewed for `--state-max-age-seconds` (default 5, `0` keeps the old behaviour; the stateful mode uses its `state_ttl_s`) is answered as INHIBITED, and a check that is refused or fails leaves INHIBITED behind instead of the earlier READY.

@@ -483,3 +483,90 @@ def test_body_from_fk_command_prints_nothing_on_a_bad_input(tmp_path: Path, caps
     assert captured.out == ""
     assert "could not build the robot body" in captured.err
     assert main(["body-from-fk", "--fk", str(tmp_path / "missing.json"), "--segments", str(tmp_path / "spec.json")]) == 3
+
+
+# --- the robot is not detected as an intruder (self filter) -----------------------------------------------------------
+
+from hydra_umc_safety_zones.breach import DetectedObject  # noqa: E402
+from hydra_umc_safety_zones.geometry import Point3D  # noqa: E402
+from hydra_umc_safety_zones.robot_body import split_self_detections  # noqa: E402
+
+_FILTER = {"enabled": True, "self_filter": True}
+
+
+def _verdict(zones: dict, body: dict | None, objects: tuple) -> SafetyState:
+    zone_set = parse_zone_set(zones)
+    parsed = parse_robot_body(body, zone_set.robot_body) if body is not None else None
+    return evaluate_safety(zone_set, objects, TODAY, OBS, body=parsed).state
+
+
+def _arm_in_fence_zone() -> tuple[dict, dict]:
+    # the forearm stays clear of the fence (x 2..3) but its own camera reflection sits at x=1.9 with a 0.04 radius, inside the 0.1 link
+    return _zones(_FILTER), _body(end_x=1.9, radius=0.1)
+
+
+def test_the_filter_is_off_by_default_so_the_arm_seen_by_its_camera_is_still_an_intruder() -> None:
+    zones = _zones(True)
+    zones["zones"][0]["min"]["x"] = 1.95  # the detection (radius 0.04 at x 1.9) touches the fence grown by the margins
+    own = (DetectedObject("cam-1", Point3D(1.93, 0, 1), 0.05),)
+    assert _verdict(zones, _body(end_x=1.9), own) is SafetyState.DANGER
+
+
+def test_a_detection_entirely_inside_a_link_is_the_robot_and_is_dropped_when_the_filter_is_on() -> None:
+    zones, body = _arm_in_fence_zone()
+    zones["zones"][0]["min"]["x"] = 1.95
+    own = (DetectedObject("cam-1", Point3D(1.93, 0, 1), 0.05),)
+    zone_set = parse_zone_set(zones)
+    kept, dropped = split_self_detections(own, parse_robot_body(body, zone_set.robot_body), zone_set.robot_body)
+    assert kept == () and dropped == own
+
+
+def test_a_detection_that_sticks_out_of_the_link_or_is_near_it_is_kept_and_still_judged() -> None:
+    zones, body = _arm_in_fence_zone()
+    zone_set = parse_zone_set(zones)
+    parsed = parse_robot_body(body, zone_set.robot_body)
+    sticking = DetectedObject("person", Point3D(1.0, 0.09, 1), 0.05)  # 0.09 + 0.05 > 0.1: not inside the link
+    near = DetectedObject("person-2", Point3D(1.0, 0.3, 1), 0.0)
+    kept, dropped = split_self_detections((sticking, near), parsed, zone_set.robot_body)
+    assert kept == (sticking, near) and dropped == ()
+
+
+def test_nothing_is_dropped_without_a_body_or_with_the_switch_off() -> None:
+    zones, body = _arm_in_fence_zone()
+    zone_set = parse_zone_set(zones)
+    parsed = parse_robot_body(body, zone_set.robot_body)
+    own = (DetectedObject("cam-1", Point3D(1.0, 0, 1), 0.01),)
+    assert split_self_detections(own, None, zone_set.robot_body) == (own, ())
+    off = parse_zone_set(_zones(True))
+    assert split_self_detections(own, parsed, off.robot_body) == (own, ())
+    only_filter_without_enabled = parse_zone_set(_zones({"enabled": False, "self_filter": True}))
+    assert split_self_detections(own, parsed, only_filter_without_enabled.robot_body) == (own, ())
+
+
+def test_a_person_in_the_danger_zone_is_never_hidden_by_the_filter() -> None:
+    zones, body = _arm_in_fence_zone()
+    person = (DetectedObject("person", Point3D(2.5, 0, 1), 0.2),)
+    assert _verdict(zones, body, person) is SafetyState.DANGER
+
+
+def test_the_arm_in_a_zone_is_still_a_breach_when_its_reflection_is_filtered() -> None:
+    zones = _zones(_FILTER)
+    own = (DetectedObject("cam-1", Point3D(2.4, 0, 1), 0.01),)
+    assert _verdict(zones, _body(end_x=2.5), own) is SafetyState.DANGER  # the body capsule reaches the fence
+
+
+def test_the_margin_widens_what_counts_as_the_link_and_a_negative_one_is_refused() -> None:
+    zone_set = parse_zone_set(_zones({"enabled": True, "self_filter": True, "self_filter_margin_m": 0.05}))
+    parsed = parse_robot_body(_body(end_x=1.0, radius=0.1), zone_set.robot_body)
+    edge = DetectedObject("cam-1", Point3D(0.5, 0.12, 1), 0.02)  # 0.14 > 0.1 but <= 0.15
+    assert split_self_detections((edge,), parsed, zone_set.robot_body) == ((), (edge,))
+    with pytest.raises(ConfigError):
+        parse_zone_set(_zones({"enabled": True, "self_filter": True, "self_filter_margin_m": -0.01}))
+    with pytest.raises(ConfigError):
+        parse_zone_set(_zones({"enabled": True, "self_filter": "yes"}))
+
+
+def test_a_reserved_robot_id_is_still_refused_even_when_the_filter_would_drop_it() -> None:
+    zones, body = _arm_in_fence_zone()
+    spoof = (DetectedObject("robot:forearm", Point3D(0.5, 0, 1), 0.0),)
+    assert _verdict(zones, body, spoof) is SafetyState.INHIBITED

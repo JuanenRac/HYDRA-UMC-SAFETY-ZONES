@@ -65,6 +65,9 @@ class RobotBodySettings:
     - ``resolution_m``: the longest piece a segment is cut into (smaller: tighter, slower).
     - ``margin_m``: extra radius added to every segment, on top of the declared one.
     - ``max_segments`` and ``max_pieces_per_segment``: ceilings so that a request cannot make the check unbounded.
+    - ``self_filter`` True (off by default): a detection that lies entirely inside one link of the robot is the robot seen by its own camera and is
+      dropped before the zones are checked (see ``split_self_detections``); ``self_filter_margin_m`` is the tolerance, in metres, that a link's declared
+      radius is grown by for that test only.
     """
 
     enabled: bool = False
@@ -73,12 +76,14 @@ class RobotBodySettings:
     margin_m: float = 0.0
     max_segments: int = 64
     max_pieces_per_segment: int = 200
+    self_filter: bool = False
+    self_filter_margin_m: float = 0.0
 
     def __post_init__(self) -> None:
-        for name in ("enabled", "required"):
+        for name in ("enabled", "required", "self_filter"):
             if not isinstance(getattr(self, name), bool):
                 raise RobotBodyError(f"robot_body.{name} must be true or false, got {getattr(self, name)!r}")
-        for name in ("resolution_m", "margin_m"):
+        for name in ("resolution_m", "margin_m", "self_filter_margin_m"):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
                 raise RobotBodyError(f"robot_body.{name} must be a finite number, got {value!r}")
@@ -86,6 +91,8 @@ class RobotBodySettings:
             raise RobotBodyError(f"robot_body.resolution_m must be above zero, got {self.resolution_m!r}")
         if self.margin_m < 0:
             raise RobotBodyError(f"robot_body.margin_m must not be negative, got {self.margin_m!r}")
+        if self.self_filter_margin_m < 0:
+            raise RobotBodyError(f"robot_body.self_filter_margin_m must not be negative, got {self.self_filter_margin_m!r}")
         for name, ceiling in (("max_segments", 1024), ("max_pieces_per_segment", 10000)):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= ceiling:
@@ -184,3 +191,35 @@ def check_body_breaches(zones: tuple[Zone, ...], body: RobotBody, settings: Robo
                     breaches.append(Breach(zone_id=zone.zone_id, level=zone.level, object_id=BODY_OBJECT_PREFIX + segment.segment_id, position=centre))
                     break
     return tuple(breaches)
+
+
+def _distance_to_segment(point: Point3D, a: Point3D, b: Point3D) -> float:
+    """The distance from a point to the segment a-b (both ends included)."""
+    abx, aby, abz = b.x - a.x, b.y - a.y, b.z - a.z
+    length_sq = abx * abx + aby * aby + abz * abz
+    if length_sq == 0.0:
+        return math.dist((point.x, point.y, point.z), (a.x, a.y, a.z))
+    t = ((point.x - a.x) * abx + (point.y - a.y) * aby + (point.z - a.z) * abz) / length_sq
+    t = min(1.0, max(0.0, t))
+    return math.dist((point.x, point.y, point.z), (a.x + t * abx, a.y + t * aby, a.z + t * abz))
+
+
+def split_self_detections(objects: tuple, body: RobotBody | None, settings: RobotBodySettings | None) -> tuple[tuple, tuple]:
+    """Splits the detections into (kept, own links): the ones that are the robot itself and the ones that are not.
+
+    Fail-closed on purpose: nothing is dropped unless the filter is switched on AND a body came with the request, and a detection counts as a link of the robot
+    only when its WHOLE sphere (position and radius) lies inside the capsule of ONE segment grown by ``self_filter_margin_m`` and no more; a detection
+    that sticks out of the link, or that is merely near it, stays and is judged like any other object. The robot body itself is still compared with the
+    zones, so removing its reflection from the detections never hides the arm.
+    """
+    if body is None or settings is None or not (settings.enabled and settings.self_filter):
+        return tuple(objects), ()
+    kept: list = []
+    own: list = []
+    for obj in objects:
+        inside = any(
+            _distance_to_segment(obj.position, seg.start, seg.end) + obj.radius_m <= seg.radius_m + settings.self_filter_margin_m
+            for seg in body.segments
+        )
+        (own if inside else kept).append(obj)
+    return tuple(kept), tuple(own)

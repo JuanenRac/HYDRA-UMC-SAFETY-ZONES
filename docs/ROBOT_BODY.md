@@ -52,7 +52,9 @@ the figures above; `false`, or no `robot_body` key at all, is off.
 - **`resolution_m`** (the longest piece a segment is cut into, above 0),
   **`margin_m`** (extra radius for every segment, not negative),
   **`max_segments`** (1 to 1024) and **`max_pieces_per_segment`** (1 to 10000) are
-  the tuning of the installation. They live in the zones file, not in the code.
+  the tuning of the installation. **`self_filter`** (default `false`) and
+  **`self_filter_margin_m`** (default 0, not negative) are described in "The robot is not an
+  intruder" below. They live in the zones file, not in the code.
   Unknown fields, wrong types and out-of-range values make the **whole file
   invalid**.
 
@@ -211,3 +213,16 @@ hydra-umc-safety-zones check --zones zones.json --detections detections.json --o
   tighter and slower.
 - It is not a safety function. It does not replace the protective devices of the
   cell nor the interlock of the bridge.
+
+## The robot is not an intruder (`self_filter`)
+
+A camera that sees the arm reports it as a detected object. With `"self_filter": true` (and the
+feature enabled) a detection is treated as the robot itself, and left out of the intrusion check,
+only when **all** of this holds: the request carries a robot body, and the **whole sphere** of the
+detection (its position and its radius) lies inside the capsule of **one** segment, whose declared
+radius may be grown by `self_filter_margin_m` and by nothing else. A detection that sticks out of
+the link, or is just near it, stays and is judged like any other object, so a person standing next
+to the arm is never hidden. The body itself is still compared with the zones, so the arm entering a
+zone is a breach whether or not its reflection is filtered. A detection whose id starts with
+`robot:` is refused as before, filter or not. The filter is off by default; without a body it does
+nothing. It is tested with computed reference points only.
