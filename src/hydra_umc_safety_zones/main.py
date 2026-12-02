@@ -72,6 +72,7 @@ from hydra_umc_safety_zones.stateful import StatefulSettings, parse_stateful_set
 from hydra_umc_safety_zones.armor_alarm import ArmorAlarmConfigError, ArmorAlarmGate, parse_settings as parse_armor_alarm_settings
 from hydra_umc_safety_zones.armor_alarm_mqtt import ArmorAlarmSubscriber
 from hydra_umc_safety_zones.droid_estop import DroidEstopConfigError, DroidEstopGate, DroidSwitch, parse_settings as parse_droid_estop_settings, read_state_file
+from hydra_umc_safety_zones.motion_limit import MotionLimitConfigError, MotionLimitSettings, parse_motion_limit_settings
 from hydra_umc_safety_zones.cell_state_file import CellStateFileConfigError, CellStateFileSettings, CellStateWriter, parse_cell_state_file_settings
 from hydra_umc_safety_zones.record_trigger import RecordTriggerClient, RecordTriggerConfigError, build_client as build_record_trigger, parse_record_trigger_settings
 from hydra_umc_safety_zones.zone_occupancy import ZoneOccupancyConfigError, ZoneOccupancyEmitter, build_publisher as build_occupancy_publisher, parse_zone_occupancy_settings
@@ -313,6 +314,14 @@ def _cell_state_settings(zones_file: str) -> CellStateFileSettings:
     return parse_cell_state_file_settings(raw.get("cellState") if isinstance(raw, dict) else None)
 
 
+def _motion_limit_settings(zones_file: str) -> MotionLimitSettings:
+    """The ``motionLimit`` settings of the zones file (the limit of the tool speed of a motion request grows the zones); off when absent."""
+    if not zones_file:
+        return MotionLimitSettings()
+    raw = json.loads(Path(zones_file).read_text(encoding="utf-8"))
+    return parse_motion_limit_settings(raw.get("motionLimit") if isinstance(raw, dict) else None)
+
+
 def _start_can(path: str):
     """Reads the CAN configuration and opens the bus: the requester, the heartbeat sender (not started) and the configuration. None-like when it is not enabled is an error: a file given is a file meant."""
     config = load_can_config(path)
@@ -448,6 +457,12 @@ def _run_serve(args: argparse.Namespace) -> int:
     except (CellStateFileConfigError, OSError, ValueError) as exc:
         print(f"[safety-zones] fatal: invalid cellState settings: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
+    motion_limit_settings = MotionLimitSettings()
+    try:
+        motion_limit_settings = _motion_limit_settings(args.zones_file)
+    except (MotionLimitConfigError, OSError, ValueError) as exc:
+        print(f"[safety-zones] fatal: invalid motionLimit settings: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return 2
     can_runtime = None
     if args.can_estop_config:
         try:
@@ -475,6 +490,9 @@ def _run_serve(args: argparse.Namespace) -> int:
     except OSError as exc:
         print(f"[safety-zones] fatal: could not start the HTTP API on {addr}:{port}: {exc}", file=sys.stderr)
         return 2
+    server.motion_limit = motion_limit_settings
+    if motion_limit_settings.enabled:
+        print("[safety-zones] motion limit: the limit of the tool speed of a motion request (motionLimitMmS of POST /check) grows the zones; without one the ceiling of 250 mm/s is used (an order, not a measurement)")
     if args.hold:
         if args.hold_actuate and can_runtime is None:
             print("[safety-zones] fatal: --hold-actuate needs --can-estop-config (a hold is handed to the same requester as a breach)", file=sys.stderr)
