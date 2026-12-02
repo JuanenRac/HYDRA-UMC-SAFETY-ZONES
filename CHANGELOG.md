@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.2.8]
 
 - **The limit of the tool speed of a motion request grows the zones, off by default (`motionLimit.enabled`):** `motion_limit.py` reads the optional `motionLimitMmS` of `POST /check` (the limit of the speed of the tool center point that the server applied, above 0 and at most 250 mm/s) and grows the zones by the larger of that limit and `toolVelocityMps`. A limit that is not known is never safe: with the option on and no limit the ceiling of 250 mm/s is used, never zero, and a value that is zero, negative, text, a boolean or above the ceiling refuses the whole check. With the option off the verdict is the one of every earlier version and a request that sends the field is refused. The speed is an order, not a measurement; nothing here has run on a robot.
 - **A reader of what a vision node sees in front of its camera, off by default (`visionPresence`):** `vision_presence.py` reads `GET /detections` of a vision node (the `VisibleDetections` contract of the SDK: label, confidence and age, no positions) and gives one reading, `seen` (a watched label, by default a person, in view with enough confidence and not too old), `clear` or `unknown`. A node that cannot be reached, a route that is off at the node (404), a redirect, a slow or oversized answer and an answer that does not match the contract are `unknown`, never `clear`. The block is off unless it says `enabled: true`, and nothing in the verdict calls it yet: what a person in view or an unknown reading should do to the verdict is left to the owner.
