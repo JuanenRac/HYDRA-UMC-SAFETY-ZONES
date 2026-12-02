@@ -36,6 +36,7 @@ from .hold import HoldDenied, HoldError, HoldRegistry, parse_hold_request
 from .tool_arms import ToolArmError, ToolArmLimitError, ToolArmRegistry, parse_tool_arm_report
 from .server_identity import accepts
 from .service_metrics import MetricsHandlerMixin
+from .motion_limit import MotionLimitSettings, effective_tool_velocity_mps
 from .config import ConfigError, parse_detections, parse_robot_body, parse_tool_velocity, parse_zone_set, strict_json_loads
 from .armor_alarm import ArmorAlarmGate, combine
 from .droid_estop import DroidEstopConfigError, DroidEstopGate, DroidSwitch
@@ -451,6 +452,8 @@ class Handler(HealthRouteMixin, MetricsHandlerMixin, BaseHTTPRequestHandler):
             # updated to) gets today's static zone behavior, unchanged.
             velocity_raw = body.get("toolVelocityMps")
             tool_velocity_mps = parse_tool_velocity(velocity_raw) if velocity_raw is not None else None
+            # Off unless the zones file switches motionLimit.enabled on: the limit of the tool speed that a motion request applied (motion_limit.py).
+            tool_velocity_mps = effective_tool_velocity_mps(tool_velocity_mps, body.get("motionLimitMmS"), self.server.motion_limit)
         except KeyError as e:
             self._refuse_check(f"missing required field: {e}")
             return
@@ -617,6 +620,7 @@ class SafetyZonesServer(ThreadingHTTPServer):
     tool_arms: ToolArmRegistry | None = None  # POST /tool-arms and GET /tool-arms exist only when the operator started the service with --tool-arms (tool_arms.py)
     hold_actuate: bool = False  # a hold also hands a stop request to the requester only with --hold-actuate
     identity_key: bytes | None = None  # the signing key of HYDRA-UMC-SERVER, when the operator turned its identity on (server_identity.py)
+    motion_limit: MotionLimitSettings = MotionLimitSettings()  # motionLimit.enabled of the zones file: the limit of the tool speed of a motion request grows the zones (motion_limit.py)
     daemon_threads = True
 
     def __init__(

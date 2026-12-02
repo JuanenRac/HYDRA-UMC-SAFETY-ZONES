@@ -303,7 +303,7 @@ Runs the exact same `evaluate_safety()`/`check_breaches()`/
   ```
 
   An object may carry `"radiusM"` (meters, default `0`): it is then a sphere and breaches every
-  zone it touches. `"toolVelocityMps"` (optional, finite and not negative) grows the zones as above.
+  zone it touches. `"toolVelocityMps"` (optional, finite and not negative) grows the zones as above. `"motionLimitMmS"` (optional, above 0 and at most 250) is the limit of the speed of the tool that a motion request applied: it counts only when the zones file has `"motionLimit": {"enabled": true}` (off by default; a request that sends it while it is off is refused), the zones then grow by the larger of it and `toolVelocityMps`, and with the option on and neither given the ceiling of 250 mm/s is used, never zero.
   An observer that reports an `error` is published as SDK state `FAULT` (a broken detector), a stale
   or missing one as `INHIBITED` (not verified); both keep the internal `state` `"inhibited"`.
 
