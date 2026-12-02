@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **A reader of what a vision node sees in front of its camera, off by default (`visionPresence`):** `vision_presence.py` reads `GET /detections` of a vision node (the `VisibleDetections` contract of the SDK: label, confidence and age, no positions) and gives one reading, `seen` (a watched label, by default a person, in view with enough confidence and not too old), `clear` or `unknown`. A node that cannot be reached, a route that is off at the node (404), a redirect, a slow or oversized answer and an answer that does not match the contract are `unknown`, never `clear`. The block is off unless it says `enabled: true`, and nothing in the verdict calls it yet: what a person in view or an unknown reading should do to the verdict is left to the owner.
+
 - **The arm is not detected as an intruder, off by default (`geometry.robot_body.self_filter`, `self_filter_margin_m`):** with a robot body in the request, a detection whose whole sphere lies inside the capsule of one link is the robot seen by its own camera and is left out of the intrusion check; anything that sticks out of a link, or is only near it, is kept, and the body itself is still compared with the zones. Eight new tests in `tests/test_robot_body.py`; nothing was tried with a real camera or robot.
 
 - **The README says that a real stop requester exists:** the default still records and sends nothing; an optional CAN configuration, off by default and never run on a real bus, sends the stop frame.
