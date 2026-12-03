@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+- **An integer too large for a float in a check is refused as an invalid request:** `toolVelocityMps`, `motionLimitMmS` and the other numbers of a request or of the zones file raised an overflow error when the check for a finite number was made, so the caller got an internal error (a refusal that said nothing about its cause) instead of a clear message. They are now refused as an invalid safety configuration, still without an all-clear.
+
+- **A `stateful` block that is not an object, or whose `enabled` is not true or false, is refused at the start:** `"stateful": "yes"` and `"enabled": "yes"` used to leave the stateful mode (the heartbeat of the observer and the age of the verdict) off without a word. The start now stops with exit code 2 and says which setting is wrong. Tests cover every refusal of `serve` (zones file, signatures, age of the state, address without a token, observer token, holds, CAN file, every settings block, a taken port, signing keys).
+
 ## [0.2.8]
 
 - **The limit of the tool speed of a motion request grows the zones, off by default (`motionLimit.enabled`):** `motion_limit.py` reads the optional `motionLimitMmS` of `POST /check` (the limit of the speed of the tool center point that the server applied, above 0 and at most 250 mm/s) and grows the zones by the larger of that limit and `toolVelocityMps`. A limit that is not known is never safe: with the option on and no limit the ceiling of 250 mm/s is used, never zero, and a value that is zero, negative, text, a boolean or above the ceiling refuses the whole check. With the option off the verdict is the one of every earlier version and a request that sends the field is refused. The speed is an order, not a measurement; nothing here has run on a robot.

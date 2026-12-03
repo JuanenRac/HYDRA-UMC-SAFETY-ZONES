@@ -17,10 +17,10 @@ optional field ``motionLimitMmS`` of ``POST /check`` and grows the zones by the 
 """
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
 from .config import ConfigError
+from .finite import is_finite
 
 HARD_TCP_SPEED_MM_S = 250.0
 _FIELDS = {"enabled"}
@@ -54,7 +54,7 @@ def parse_motion_limit(value: object) -> float:
     """The limit in millimeters per second: a finite number above 0 and at most the hard ceiling. Never converted, clipped or defaulted."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ConfigError("motionLimitMmS must be a number")
-    if not math.isfinite(value):
+    if not is_finite(value):
         raise ConfigError("motionLimitMmS must be finite")
     if value <= 0:
         raise ConfigError("motionLimitMmS must be above 0: zero is not a limit that stops and not a limit that is lifted")

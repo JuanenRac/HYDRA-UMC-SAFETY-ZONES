@@ -202,12 +202,19 @@ def _run_body_from_fk(args: argparse.Namespace) -> int:
 
 
 def _stateful_enabled_in(zones_file: str) -> bool:
-    """True when the zones file switches the stateful mode on; a file that cannot be read says nothing here (loading it fails on its own)."""
+    """True when the zones file asks for the stateful mode or says something about it that is not "off" (that is then refused when it is read, never
+    ignored: a block that is not an object or an `enabled` that is not true or false would leave the mode off without a word). A file that cannot be read
+    says nothing here (loading it fails on its own)."""
     try:
         data = json.loads(Path(zones_file).read_text(encoding="utf-8"))
-        return isinstance(data, dict) and isinstance(data.get("stateful"), dict) and data["stateful"].get("enabled") is True
     except (OSError, ValueError):
         return False
+    block = data.get("stateful") if isinstance(data, dict) else None
+    if block is None:
+        return False
+    if not isinstance(block, dict):
+        return True
+    return block.get("enabled", False) is not False
 
 
 def _stateful_settings(zones_file: str) -> StatefulSettings:
@@ -216,6 +223,8 @@ def _stateful_settings(zones_file: str) -> StatefulSettings:
     if zones_file:
         raw = json.loads(Path(zones_file).read_text(encoding="utf-8"))
         data = raw.get("stateful") if isinstance(raw, dict) else None
+    if isinstance(data, dict) and not isinstance(data.get("enabled", True), bool):
+        raise ValueError("stateful.enabled must be true or false")
     settings = parse_stateful_settings(data)
     return StatefulSettings(
         enabled=True,
