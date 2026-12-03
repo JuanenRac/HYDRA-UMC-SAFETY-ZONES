@@ -7,13 +7,13 @@
 model described in the README (slowdown vs stop)."""
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, replace
 from enum import Enum
 from typing import TYPE_CHECKING
 
 from hydra_umc_safety_zones.calibration import ZoneCalibration
 from hydra_umc_safety_zones.shapes import Volume
+from hydra_umc_safety_zones.finite import is_finite
 
 if TYPE_CHECKING:
     from hydra_umc_safety_zones.robot_body import RobotBodySettings
@@ -103,19 +103,19 @@ class SeparationModel:
     def __post_init__(self) -> None:
         for name in ("approach_speed_mps", "total_stop_time_s", "intrusion_distance_m"):
             value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not is_finite(value) or value < 0:
                 raise ValueError(f"separation.{name} must be a finite number that is not negative, got {value!r}")
         if self.approach_speed_mps == 0 and self.total_stop_time_s == 0 and self.intrusion_distance_m == 0:
             raise ValueError("a separation model with every figure at zero would protect nothing")
         deceleration = self.tool_deceleration_mps2
         if deceleration is not None and (
-            isinstance(deceleration, bool) or not isinstance(deceleration, (int, float)) or not math.isfinite(deceleration) or deceleration <= 0
+            isinstance(deceleration, bool) or not isinstance(deceleration, (int, float)) or not is_finite(deceleration) or deceleration <= 0
         ):
             raise ValueError(f"separation.tool_deceleration_mps2 must be a finite number above zero, got {deceleration!r}")
 
     def margin_m(self, tool_velocity_mps: float) -> float:
         """The distance, in meters, the zones must grow by for a tool moving at ``tool_velocity_mps`` (finite, not negative)."""
-        if not math.isfinite(tool_velocity_mps) or tool_velocity_mps < 0:
+        if not is_finite(tool_velocity_mps) or tool_velocity_mps < 0:
             raise ValueError(f"tool_velocity_mps must be a finite number that is not negative, got {tool_velocity_mps!r}")
         distance = self.approach_speed_mps * self.total_stop_time_s + self.intrusion_distance_m
         distance += tool_velocity_mps * self.total_stop_time_s
@@ -166,7 +166,7 @@ def parse_separation_params(data: object) -> "tuple[SeparationModel | None, tupl
     if missing:
         for name in SEPARATION_REQUIRED_FIGURES:
             value = data.get(name)
-            if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0):
+            if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float)) or not is_finite(value) or value < 0):
                 raise ValueError(f"separation.{name} must be a finite number that is not negative, got {value!r}")
         return None, missing
     return parse_separation_model(data), ()
@@ -179,7 +179,7 @@ def velocity_margin_m(tool_velocity_mps: float) -> float:
     grow a zone without bound.
     """
     # NaN fails every comparison: min(nan * gain, MAX) is NaN, which builds a box of NaN that contains nothing - every zone would be silently switched off.
-    if not math.isfinite(tool_velocity_mps):
+    if not is_finite(tool_velocity_mps):
         raise ValueError(f"tool_velocity_mps must be a finite number, got {tool_velocity_mps!r}")
     if tool_velocity_mps < 0:
         raise ValueError("tool_velocity_mps must be non-negative")

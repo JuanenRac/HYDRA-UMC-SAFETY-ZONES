@@ -20,12 +20,12 @@ standard library; the checks of the contract are written here so that the servic
 from __future__ import annotations
 
 import json
-import math
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlparse
+from hydra_umc_safety_zones.finite import is_finite
 
 DEFAULT_LABELS = ("person",)
 DEFAULT_MIN_CONFIDENCE = 0.5
@@ -80,13 +80,13 @@ def parse_vision_presence(config: object) -> VisionPresenceSettings | None:
     if not isinstance(labels, list) or not 1 <= len(labels) <= MAX_LABELS or any(not isinstance(item, str) or not 1 <= len(item) <= 100 for item in labels):
         raise VisionPresenceError(f"visionPresence.labels is a list of 1 to {MAX_LABELS} texts of 1 to 100 characters")
     confidence = config.get("minConfidence", DEFAULT_MIN_CONFIDENCE)
-    if type(confidence) not in (int, float) or not math.isfinite(confidence) or not 0 <= confidence <= 1:
+    if type(confidence) not in (int, float) or not is_finite(confidence) or not 0 <= confidence <= 1:
         raise VisionPresenceError("visionPresence.minConfidence must be a number from 0 to 1")
     age = config.get("maxAgeMs", DEFAULT_MAX_AGE_MS)
     if type(age) is not int or not 1 <= age <= MAX_AGE_LIMIT_MS:
         raise VisionPresenceError(f"visionPresence.maxAgeMs must be an integer from 1 to {MAX_AGE_LIMIT_MS}")
     timeout = config.get("timeoutS", DEFAULT_TIMEOUT_S)
-    if type(timeout) not in (int, float) or not math.isfinite(timeout) or not 0 < timeout <= 10:
+    if type(timeout) not in (int, float) or not is_finite(timeout) or not 0 < timeout <= 10:
         raise VisionPresenceError("visionPresence.timeoutS must be a number above 0 and at most 10")
     return VisionPresenceSettings(enabled, url, tuple(labels), float(confidence), age, float(timeout))
 
@@ -155,7 +155,7 @@ def _contract_problem(answer: object) -> str:
         label, confidence, age = item["label"], item["confidence"], item["age_ms"]
         if not isinstance(label, str) or not 1 <= len(label) <= 100:
             return "label must be a text of 1 to 100 characters"
-        if type(confidence) not in (int, float) or not math.isfinite(confidence) or not 0 <= confidence <= 1:
+        if type(confidence) not in (int, float) or not is_finite(confidence) or not 0 <= confidence <= 1:
             return "confidence must be a number from 0 to 1"
         if type(age) is not int or not 0 <= age <= MAX_AGE_LIMIT_MS:
             return f"age_ms must be an integer from 0 to {MAX_AGE_LIMIT_MS}"

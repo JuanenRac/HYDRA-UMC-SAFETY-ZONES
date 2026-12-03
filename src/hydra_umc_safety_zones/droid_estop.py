@@ -28,7 +28,6 @@ Everything takes its clock as an argument (seconds on a monotonic clock), so the
 from __future__ import annotations
 
 import json
-import math
 import os
 import threading
 from collections.abc import Callable
@@ -36,6 +35,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 
 from hydra_umc_safety_zones.armor_alarm import ArmorAlarmConfigError, BrokerSettings, _parse_broker
+from hydra_umc_safety_zones.finite import is_finite
 
 DEFAULT_TOPIC = "hydra/bridges/droids/state"
 AVAILABILITY_SUFFIX = "availability"
@@ -73,7 +73,7 @@ class DroidEstopSettings:
 
 
 def _number(value: object, what: str, low: float, high: float) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not low <= value <= high:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not is_finite(value) or not low <= value <= high:
         raise DroidEstopConfigError(f"droidEstop.{what} must be a number from {low} to {high}, got {value!r}")
     return float(value)
 

@@ -14,11 +14,11 @@ the narrow interface between the two: one 3D point per tracked object.
 """
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 
 from hydra_umc_safety_zones.geometry import Point3D
 from hydra_umc_safety_zones.zones import Zone, ZoneLevel
+from hydra_umc_safety_zones.finite import is_finite
 
 
 @dataclass(frozen=True)
@@ -34,7 +34,7 @@ class DetectedObject:
     radius_m: float = 0.0
 
     def __post_init__(self) -> None:
-        if isinstance(self.radius_m, bool) or not isinstance(self.radius_m, (int, float)) or not math.isfinite(self.radius_m) or self.radius_m < 0:
+        if isinstance(self.radius_m, bool) or not isinstance(self.radius_m, (int, float)) or not is_finite(self.radius_m) or self.radius_m < 0:
             raise ValueError(f"radius_m must be a finite, non-negative number, got {self.radius_m!r}")
 
 

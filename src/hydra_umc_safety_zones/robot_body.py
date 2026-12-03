@@ -39,6 +39,7 @@ from hydra_umc_safety_zones.breach import Breach
 from hydra_umc_safety_zones.geometry import Point3D
 from hydra_umc_safety_zones.shapes import rotation_matrix
 from hydra_umc_safety_zones.zones import Zone
+from hydra_umc_safety_zones.finite import is_finite
 
 # The ids of the segments in a breach list start with this, so a stop request names the part of the robot.
 BODY_OBJECT_PREFIX = "robot:"
@@ -85,7 +86,7 @@ class RobotBodySettings:
                 raise RobotBodyError(f"robot_body.{name} must be true or false, got {getattr(self, name)!r}")
         for name in ("resolution_m", "margin_m", "self_filter_margin_m"):
             value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not is_finite(value):
                 raise RobotBodyError(f"robot_body.{name} must be a finite number, got {value!r}")
         if self.resolution_m <= 0:
             raise RobotBodyError(f"robot_body.resolution_m must be above zero, got {self.resolution_m!r}")
@@ -111,7 +112,7 @@ class BodySegment:
     def __post_init__(self) -> None:
         if not isinstance(self.segment_id, str) or not self.segment_id.strip():
             raise RobotBodyError(f"a segment id must be a non-empty string, got {self.segment_id!r}")
-        if isinstance(self.radius_m, bool) or not isinstance(self.radius_m, (int, float)) or not math.isfinite(self.radius_m) or self.radius_m <= 0:
+        if isinstance(self.radius_m, bool) or not isinstance(self.radius_m, (int, float)) or not is_finite(self.radius_m) or self.radius_m <= 0:
             raise RobotBodyError(f"segment {self.segment_id!r}: radius must be a finite number above zero, got {self.radius_m!r}")
         for point in (self.start, self.end):
             if max(abs(point.x), abs(point.y), abs(point.z)) > MAX_COORDINATE_M:
@@ -160,7 +161,7 @@ def build_robot_body(segments: tuple[BodySegment, ...], frame: RobotFrame | None
         if frame is not None:
             start, end = frame.apply(start), frame.apply(end)
         extent = max(abs(v) for point in (segment.start, segment.end, start, end) for v in (point.x, point.y, point.z))
-        if not math.isfinite(extent) or extent > MAX_COORDINATE_M:
+        if not is_finite(extent) or extent > MAX_COORDINATE_M:
             raise RobotBodyError(f"segment {segment.segment_id!r}: a coordinate is beyond {MAX_COORDINATE_M:g} m after the frame is applied")
         largest = max(largest, extent)
         placed.append(BodySegment(segment.segment_id, start, end, segment.radius_m))

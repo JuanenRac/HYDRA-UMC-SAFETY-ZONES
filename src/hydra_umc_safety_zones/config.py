@@ -12,7 +12,6 @@ zone-authoring tool worth serializing for.
 from __future__ import annotations
 
 import json
-import math
 from pathlib import Path
 from typing import Any
 
@@ -81,7 +80,7 @@ def _point(data: object) -> Point3D:
             value = float(raw)
         except (TypeError, ValueError, OverflowError) as exc:
             raise ConfigError(f"point.{axis} must be numeric") from exc
-        if not math.isfinite(value):
+        if not is_finite(value):
             raise ConfigError(f"point.{axis} must be finite")
         values[axis] = value
     return Point3D(x=values["x"], y=values["y"], z=values["z"])
@@ -330,7 +329,7 @@ def parse_tool_velocity(data: object) -> float:
         value = float(data)  # type: ignore[arg-type]
     except (TypeError, ValueError, OverflowError) as exc:  # an integer too large for a float is not a speed
         raise ConfigError("toolVelocityMps must be numeric") from exc
-    if not math.isfinite(value):
+    if not is_finite(value):
         raise ConfigError("toolVelocityMps must be finite")
     if value < 0:
         raise ConfigError("toolVelocityMps must be non-negative")

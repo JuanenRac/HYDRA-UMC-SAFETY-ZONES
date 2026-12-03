@@ -21,7 +21,6 @@ import argparse
 import dataclasses
 import hashlib
 import json
-import math
 import os
 import sys
 
@@ -77,6 +76,7 @@ from hydra_umc_safety_zones.cell_state_file import CellStateFileConfigError, Cel
 from hydra_umc_safety_zones.record_trigger import RecordTriggerClient, RecordTriggerConfigError, build_client as build_record_trigger, parse_record_trigger_settings
 from hydra_umc_safety_zones.zone_occupancy import ZoneOccupancyConfigError, ZoneOccupancyEmitter, build_publisher as build_occupancy_publisher, parse_zone_occupancy_settings
 from hydra_umc_safety_zones.fault_events import FaultEventEmitter, FaultEventsConfigError, MqttFaultPublisher, parse_fault_event_settings
+from .finite import is_finite
 
 PROJECT_NAME = "HYDRA-UMC-SAFETY-ZONES"
 DIST_NAME = "hydra-umc-safety-zones"
@@ -418,7 +418,7 @@ def _run_serve(args: argparse.Namespace) -> int:
     except ValueError as exc:
         print(f"[safety-zones] fatal: --identity-key-file: {exc}", file=sys.stderr)
         return 2
-    if not (math.isfinite(args.state_max_age_seconds) and 0 <= args.state_max_age_seconds <= 3600):
+    if not (is_finite(args.state_max_age_seconds) and 0 <= args.state_max_age_seconds <= 3600):
         print("[safety-zones] fatal: --state-max-age-seconds must be from 0 to 3600", file=sys.stderr)
         return 2
     if not _is_loopback_address(addr) and not (args.token or identity_key is not None):

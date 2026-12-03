@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import math
 from typing import Any
+from hydra_umc_safety_zones.finite import is_finite
 
 
 class FkInputError(ValueError):
@@ -35,7 +36,7 @@ def _coordinates(value: object, what: str) -> dict[str, float]:
     out: dict[str, float] = {}
     for axis in ("x", "y", "z"):
         number = value.get(axis)
-        if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number):
+        if isinstance(number, bool) or not isinstance(number, (int, float)) or not is_finite(number):
             raise FkInputError(f"{what}.{axis} must be a finite number, got {number!r}")
         out[axis] = float(number)
     return out
@@ -105,7 +106,7 @@ def _check_joint_poses(document: dict[str, Any]) -> None:
         squares = []
         for axis in ("w", "x", "y", "z"):
             number = quaternion[axis]
-            if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number):
+            if isinstance(number, bool) or not isinstance(number, (int, float)) or not is_finite(number):
                 raise FkInputError(f"{label}.quaternion.{axis} must be a finite number, got {number!r}")
             squares.append(float(number) ** 2)
         if abs(math.fsum(squares) - 1.0) > QUATERNION_TOLERANCE:
@@ -170,7 +171,7 @@ def body_from_fk(fk: object, spec: object) -> dict[str, Any]:
         if not isinstance(segment_id, str) or not segment_id.strip():
             raise FkInputError(f"a segment id must be a non-empty string, got {segment_id!r}")
         radius = entry["radius"]
-        if isinstance(radius, bool) or not isinstance(radius, (int, float)) or not math.isfinite(radius) or radius <= 0:
+        if isinstance(radius, bool) or not isinstance(radius, (int, float)) or not is_finite(radius) or radius <= 0:
             raise FkInputError(f"segment {segment_id!r}: radius must be a finite number above zero, got {radius!r}")
         segments.append(
             {

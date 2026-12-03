@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Every number of the zones file, of a check and of the settings is checked without an overflow for an integer of any size:** the same check for a finite number, made in fifteen modules, raised an overflow error for an integer too large for a float (and `observation.maxAgeSeconds` converted it unchecked). A test tries a huge integer in every number of the zones, the detections, the robot body, the observation and the stateful and vision settings.
+
 - **An integer too large for a float in a check is refused as an invalid request:** `toolVelocityMps`, `motionLimitMmS` and the other numbers of a request or of the zones file raised an overflow error when the check for a finite number was made, so the caller got an internal error (a refusal that said nothing about its cause) instead of a clear message. They are now refused as an invalid safety configuration, still without an all-clear.
 
 - **A `stateful` block that is not an object, or whose `enabled` is not true or false, is refused at the start:** `"stateful": "yes"` and `"enabled": "yes"` used to leave the stateful mode (the heartbeat of the observer and the age of the verdict) off without a word. The start now stops with exit code 2 and says which setting is wrong. Tests cover every refusal of `serve` (zones file, signatures, age of the state, address without a token, observer token, holds, CAN file, every settings block, a taken port, signing keys).
