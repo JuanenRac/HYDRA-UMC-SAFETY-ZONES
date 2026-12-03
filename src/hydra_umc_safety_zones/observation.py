@@ -27,9 +27,9 @@ honestly infer that on its own.
 """
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from datetime import datetime
+from hydra_umc_safety_zones.finite import is_finite
 
 
 class ObservationError(ValueError):
@@ -71,7 +71,7 @@ class ObservationStatus:
         # expires, i.e. a dead observer read as a confirmed-clear cell.
         # Infinity does the same. Both are refused here, for a library
         # caller as much as for JSON.
-        if not math.isfinite(self.max_age_seconds) or self.max_age_seconds <= 0:
+        if not is_finite(self.max_age_seconds) or self.max_age_seconds <= 0:
             raise ObservationError("max_age_seconds must be a finite, positive number")
         if self.observed_at is not None and self.observed_at.tzinfo is None:
             raise ObservationError(
@@ -146,7 +146,10 @@ def parse_observation_status(data: dict) -> ObservationStatus:
         raise ObservationError(
             f"observation.maxAgeSeconds must be a real number, not a boolean: {raw_max_age!r}"
         )
-    max_age_seconds = float(raw_max_age)
+    try:
+        max_age_seconds = float(raw_max_age)
+    except OverflowError as exc:  # an integer too large for a float
+        raise ObservationError("observation.maxAgeSeconds is too large to be a number of seconds") from exc
 
     error = data.get("error")
     if error is not None and not isinstance(error, str):

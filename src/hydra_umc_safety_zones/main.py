@@ -21,7 +21,6 @@ import argparse
 import dataclasses
 import hashlib
 import json
-import math
 import os
 import sys
 
@@ -77,6 +76,7 @@ from hydra_umc_safety_zones.cell_state_file import CellStateFileConfigError, Cel
 from hydra_umc_safety_zones.record_trigger import RecordTriggerClient, RecordTriggerConfigError, build_client as build_record_trigger, parse_record_trigger_settings
 from hydra_umc_safety_zones.zone_occupancy import ZoneOccupancyConfigError, ZoneOccupancyEmitter, build_publisher as build_occupancy_publisher, parse_zone_occupancy_settings
 from hydra_umc_safety_zones.fault_events import FaultEventEmitter, FaultEventsConfigError, MqttFaultPublisher, parse_fault_event_settings
+from .finite import is_finite
 
 PROJECT_NAME = "HYDRA-UMC-SAFETY-ZONES"
 DIST_NAME = "hydra-umc-safety-zones"
@@ -202,12 +202,19 @@ def _run_body_from_fk(args: argparse.Namespace) -> int:
 
 
 def _stateful_enabled_in(zones_file: str) -> bool:
-    """True when the zones file switches the stateful mode on; a file that cannot be read says nothing here (loading it fails on its own)."""
+    """True when the zones file asks for the stateful mode or says something about it that is not "off" (that is then refused when it is read, never
+    ignored: a block that is not an object or an `enabled` that is not true or false would leave the mode off without a word). A file that cannot be read
+    says nothing here (loading it fails on its own)."""
     try:
         data = json.loads(Path(zones_file).read_text(encoding="utf-8"))
-        return isinstance(data, dict) and isinstance(data.get("stateful"), dict) and data["stateful"].get("enabled") is True
     except (OSError, ValueError):
         return False
+    block = data.get("stateful") if isinstance(data, dict) else None
+    if block is None:
+        return False
+    if not isinstance(block, dict):
+        return True
+    return block.get("enabled", False) is not False
 
 
 def _stateful_settings(zones_file: str) -> StatefulSettings:
@@ -216,6 +223,8 @@ def _stateful_settings(zones_file: str) -> StatefulSettings:
     if zones_file:
         raw = json.loads(Path(zones_file).read_text(encoding="utf-8"))
         data = raw.get("stateful") if isinstance(raw, dict) else None
+    if isinstance(data, dict) and not isinstance(data.get("enabled", True), bool):
+        raise ValueError("stateful.enabled must be true or false")
     settings = parse_stateful_settings(data)
     return StatefulSettings(
         enabled=True,
@@ -409,7 +418,7 @@ def _run_serve(args: argparse.Namespace) -> int:
     except ValueError as exc:
         print(f"[safety-zones] fatal: --identity-key-file: {exc}", file=sys.stderr)
         return 2
-    if not (math.isfinite(args.state_max_age_seconds) and 0 <= args.state_max_age_seconds <= 3600):
+    if not (is_finite(args.state_max_age_seconds) and 0 <= args.state_max_age_seconds <= 3600):
         print("[safety-zones] fatal: --state-max-age-seconds must be from 0 to 3600", file=sys.stderr)
         return 2
     if not _is_loopback_address(addr) and not (args.token or identity_key is not None):

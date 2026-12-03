@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 
 from hydra_umc_safety_zones.zones import Zone, ZoneLevel, scale_zones_for_velocity, SeparationModel
+from hydra_umc_safety_zones.finite import is_finite
 
 DEFAULT_CELL_M = 0.5
 MAX_OBSTACLES = 5000
@@ -30,7 +31,7 @@ def _axis_cells(lo: float, hi: float, cell_m: float) -> list[tuple[float, float]
 
 def zone_obstacles(zone: Zone, cell_m: float = DEFAULT_CELL_M) -> list[dict]:
     """The spheres that together cover the volume of one zone, as ``{"center": {...}, "radius": r}`` objects."""
-    if isinstance(cell_m, bool) or not isinstance(cell_m, (int, float)) or not math.isfinite(cell_m) or cell_m <= 0:
+    if isinstance(cell_m, bool) or not isinstance(cell_m, (int, float)) or not is_finite(cell_m) or cell_m <= 0:
         raise ValueError(f"cell_m must be a finite number above zero, got {cell_m!r}")
     # a shape that is not a box is covered through the axis-aligned box that contains it: larger, never smaller
     box = zone.volume.bounding_box()

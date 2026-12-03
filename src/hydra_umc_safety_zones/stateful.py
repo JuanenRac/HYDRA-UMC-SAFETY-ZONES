@@ -23,7 +23,6 @@ Nothing is published to MQTT: that needs a broker and is not part of this mode.
 from __future__ import annotations
 
 import json
-import math
 import queue
 import threading
 from dataclasses import dataclass, replace
@@ -31,6 +30,7 @@ from datetime import datetime, timezone
 
 from hydra_umc_safety_zones.observation import ObservationStatus
 from hydra_umc_safety_zones.safety_state import SafetyEvaluation, SafetyState, to_sdk_safety_state
+from hydra_umc_safety_zones.finite import is_finite
 
 
 @dataclass(frozen=True)
@@ -53,7 +53,7 @@ class StatefulSettings:
     def __post_init__(self) -> None:
         for name in ("heartbeat_ttl_s", "state_ttl_s", "keepalive_s"):
             value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not is_finite(value) or value <= 0:
                 raise ValueError(f"stateful.{name} must be a finite number above zero, got {value!r}")
         if isinstance(self.max_subscribers, bool) or not isinstance(self.max_subscribers, int) or not 1 <= self.max_subscribers <= 16:
             raise ValueError(f"stateful.max_subscribers must be an integer from 1 to 16, got {self.max_subscribers!r}")

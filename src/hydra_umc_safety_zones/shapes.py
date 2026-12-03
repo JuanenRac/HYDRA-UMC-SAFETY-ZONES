@@ -33,13 +33,14 @@ import math
 from dataclasses import dataclass
 
 from hydra_umc_safety_zones.geometry import AABB, Point3D
+from hydra_umc_safety_zones.finite import is_finite
 
 # Distances to a shape are reduced by this much: floating point rounding in the rotation of a point into the frame of an oriented box is far below it.
 SHAPE_EPSILON_M = 1e-9
 
 
 def _finite_non_negative(value: float, name: str, *, strictly_positive: bool = False) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not is_finite(value):
         raise ValueError(f"{name} must be a finite number, got {value!r}")
     if value < 0 or (strictly_positive and value == 0):
         raise ValueError(f"{name} must be {'above zero' if strictly_positive else 'not negative'}, got {value!r}")
@@ -47,14 +48,14 @@ def _finite_non_negative(value: float, name: str, *, strictly_positive: bool = F
 
 
 def _check_margin(margin: float) -> None:
-    if not math.isfinite(margin):
+    if not is_finite(margin):
         raise ValueError(f"margin must be a finite number, got {margin!r} - a NaN margin would build a shape that contains nothing")
     if margin < 0:
         raise ValueError("margin must be non-negative - a safety envelope can only grow, never shrink")
 
 
 def _check_radius(radius: float) -> None:
-    if not math.isfinite(radius) or radius < 0:
+    if not is_finite(radius) or radius < 0:
         raise ValueError(f"radius must be a finite, non-negative number, got {radius!r}")
 
 
@@ -83,7 +84,7 @@ class OBB:
         if len(extents) != 3:
             raise ValueError("an oriented box needs three half extents")
         angles = tuple(self.rotation_deg)
-        if len(angles) != 3 or not all(isinstance(a, (int, float)) and not isinstance(a, bool) and math.isfinite(a) for a in angles):
+        if len(angles) != 3 or not all(isinstance(a, (int, float)) and not isinstance(a, bool) and is_finite(a) for a in angles):
             raise ValueError(f"rotation_deg must be three finite angles, got {self.rotation_deg!r}")
         object.__setattr__(self, "half_extents", extents)
         object.__setattr__(self, "rotation_deg", tuple(float(a) for a in angles))

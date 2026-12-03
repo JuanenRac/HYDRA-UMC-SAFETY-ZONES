@@ -38,7 +38,6 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
-import math
 import os
 import re
 import threading
@@ -47,6 +46,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import Protocol
+from hydra_umc_safety_zones.finite import is_finite
 
 SAFETY_STATES = ("READY", "INHIBITED", "FAULT", "SAFE_STOP")
 #: What an alarm phase means unless the installation chooses another table. Same table as ``DEFAULT_ALARM_TO_SAFETY`` of the SDK; SAFE_STOP is never in it.
@@ -79,7 +79,7 @@ class ArmorAlarmConfigError(ValueError):
 
 
 def _number(value: object, what: str, low: float, high: float) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not low <= value <= high:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not is_finite(value) or not low <= value <= high:
         raise ArmorAlarmConfigError(f"armorAlarm.{what} must be a number from {low} to {high}, got {value!r}")
     return float(value)
 

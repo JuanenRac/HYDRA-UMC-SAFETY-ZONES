@@ -174,7 +174,8 @@ def test_a_zones_file_that_is_not_json_or_not_an_object_is_an_error_for_the_help
 def test_the_stateful_switch_is_read_from_the_file_and_a_file_that_can_not_be_read_says_nothing_here(tmp_path) -> None:
     assert safety_main._stateful_enabled_in(str(zones_file(tmp_path, stateful={"enabled": True}))) is True
     assert safety_main._stateful_enabled_in(str(zones_file(tmp_path, stateful={"enabled": False}))) is False
-    assert safety_main._stateful_enabled_in(str(zones_file(tmp_path, stateful={"enabled": "yes"}))) is False
+    # an `enabled` that is not true or false is not "off": it is taken up so that reading the block refuses it (see test_serve_startup_refusals)
+    assert safety_main._stateful_enabled_in(str(zones_file(tmp_path, stateful={"enabled": "yes"}))) is True
     assert safety_main._stateful_enabled_in(str(zones_file(tmp_path))) is False
     assert safety_main._stateful_enabled_in(str(tmp_path / "absent.json")) is False
     bad = tmp_path / "bad.json"

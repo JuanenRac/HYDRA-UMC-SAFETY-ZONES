@@ -35,4 +35,4 @@ jobs:
         run: python -m coverage run --branch --source=src -m pytest tests -q
       - name: Report the coverage and hold the floor
         run: |
-          python -m coverage report -m --fail-under=92
+          python -m coverage report -m --fail-under=96

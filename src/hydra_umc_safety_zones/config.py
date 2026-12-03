@@ -12,12 +12,12 @@ zone-authoring tool worth serializing for.
 from __future__ import annotations
 
 import json
-import math
 from pathlib import Path
 from typing import Any
 
 from hydra_umc_safety_zones.breach import DetectedObject
 from hydra_umc_safety_zones.calibration import parse_calibration
+from hydra_umc_safety_zones.finite import is_finite
 from hydra_umc_safety_zones.geometry import AABB, Point3D
 from hydra_umc_safety_zones.shapes import (
     OBB,
@@ -80,7 +80,7 @@ def _point(data: object) -> Point3D:
             value = float(raw)
         except (TypeError, ValueError, OverflowError) as exc:
             raise ConfigError(f"point.{axis} must be numeric") from exc
-        if not math.isfinite(value):
+        if not is_finite(value):
             raise ConfigError(f"point.{axis} must be finite")
         values[axis] = value
     return Point3D(x=values["x"], y=values["y"], z=values["z"])
@@ -98,7 +98,7 @@ def _number(data: object, what: str, *, required: bool = True, default: float = 
         return default
     if isinstance(data, bool) or not isinstance(data, (int, float)):
         raise ConfigError(f"{what} must be a number, got {data!r}")
-    if not math.isfinite(data):
+    if not is_finite(data):
         raise ConfigError(f"{what} must be finite")
     return float(data)
 
@@ -276,7 +276,7 @@ def _radius(value: object) -> float:
     """The optional `radiusM` of a detection: a finite number >= 0 (a boolean, a string or NaN is refused)."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"radiusM must be a number, got {value!r}")
-    if not math.isfinite(value) or value < 0:
+    if not is_finite(value) or value < 0:
         raise ValueError(f"radiusM must be finite and non-negative, got {value!r}")
     return float(value)
 
@@ -327,9 +327,9 @@ def parse_tool_velocity(data: object) -> float:
     """
     try:
         value = float(data)  # type: ignore[arg-type]
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:  # an integer too large for a float is not a speed
         raise ConfigError("toolVelocityMps must be numeric") from exc
-    if not math.isfinite(value):
+    if not is_finite(value):
         raise ConfigError("toolVelocityMps must be finite")
     if value < 0:
         raise ConfigError("toolVelocityMps must be non-negative")

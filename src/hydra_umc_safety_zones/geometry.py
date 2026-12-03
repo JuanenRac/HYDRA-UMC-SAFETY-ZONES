@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from hydra_umc_safety_zones.finite import is_finite
 
 
 @dataclass(frozen=True)
@@ -30,7 +31,7 @@ class Point3D:
     z: float
 
     def __post_init__(self) -> None:
-        if not all(math.isfinite(value) for value in (self.x, self.y, self.z)):
+        if not all(is_finite(value) for value in (self.x, self.y, self.z)):
             raise ValueError(f"a point needs finite coordinates, got ({self.x!r}, {self.y!r}, {self.z!r})")
 
 
@@ -81,7 +82,7 @@ class AABB:
 
     def intersects_sphere(self, center: Point3D, radius: float) -> bool:
         """Does a sphere of `radius` meters around `center` touch this box? Inclusive, like `contains()`: touching counts. `radius=0` is exactly `contains(center)`."""
-        if not math.isfinite(radius) or radius < 0:
+        if not is_finite(radius) or radius < 0:
             raise ValueError(f"radius must be a finite, non-negative number, got {radius!r}")
         return self.distance_to(center) <= radius
 
@@ -98,7 +99,7 @@ class AABB:
         `scale_zones_for_velocity`, the one real caller of this today).
         `margin=0` returns an equivalent box, unchanged in extent.
         """
-        if not math.isfinite(margin):
+        if not is_finite(margin):
             raise ValueError(f"margin must be a finite number, got {margin!r} - a NaN margin would build a box that contains nothing")
         if margin < 0:
             raise ValueError("margin must be non-negative - a safety envelope can only grow, never shrink")
