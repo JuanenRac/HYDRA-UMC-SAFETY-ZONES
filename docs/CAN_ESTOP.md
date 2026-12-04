@@ -26,7 +26,7 @@ The emergency stop of the whole stack is the frame that HYDRA-UMC defines on ide
 
 ## The older frames (secondary path, `"protocol": "legacy"`)
 
-The frames of earlier versions stay available: identifiers `estop_id` and `heartbeat_id` (1 and 2 by default), a check byte (CRC-8, polynomial `0x07`) and a safe heartbeat. With `"protocol": "hydra"` the
+The frames of earlier versions stay available: identifiers `estop_id` and `heartbeat_id` (1 and 4 by default; `0x004` is the identifier the safety-zones filter of the HYDRA-UMC brain listens on, `0x002` is its silence announcement), a check byte (CRC-8, polynomial `0x07`) and a safe heartbeat. With `"protocol": "hydra"` the
 heartbeat of this path can still be sent on `heartbeat_id` with `"legacy_heartbeat": true`; it is off by default.
 
 ## The configuration file
@@ -39,7 +39,7 @@ heartbeat of this path can still be sent on `heartbeat_id` with `"legacy_heartbe
   "bitrate": 500000,
   "extended_id": false,
   "estop_id": 1,
-  "heartbeat_id": 2,
+  "heartbeat_id": 4,
   "heartbeat_period_ms": 100,
   "state_max_age_ms": 1000,
   "repeat": 3,

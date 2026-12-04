@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **The safe heartbeat of the older frames goes out on identifier `0x004` by default (`heartbeat_id`):** that is where the safety-zones filter of the HYDRA-UMC brain listens, and `0x002` now carries the announcement of the silence of the master. A configuration file that sets `heartbeat_id` keeps its value, so one that says 2 has to be changed to 4. CAN stays off as shipped; not tried on a real bus.
+
 - **Every number of the zones file, of a check and of the settings is checked without an overflow for an integer of any size:** the same check for a finite number, made in fifteen modules, raised an overflow error for an integer too large for a float (and `observation.maxAgeSeconds` converted it unchecked). A test tries a huge integer in every number of the zones, the detections, the robot body, the observation and the stateful and vision settings.
 
 - **An integer too large for a float in a check is refused as an invalid request:** `toolVelocityMps`, `motionLimitMmS` and the other numbers of a request or of the zones file raised an overflow error when the check for a finite number was made, so the caller got an internal error (a refusal that said nothing about its cause) instead of a clear message. They are now refused as an invalid safety configuration, still without an all-clear.

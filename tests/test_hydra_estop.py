@@ -197,4 +197,4 @@ class TestStart:
         bus = Bus()
         sender = ce.HeartbeatSender(bus, config(), lambda: True, factory)
         assert sender.beat()
-        assert bus.sent[0][0] == 0x002 != he.ESTOP_CAN_ID
+        assert bus.sent[0][0] == 0x004 != he.ESTOP_CAN_ID
