@@ -3,7 +3,7 @@
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
-"""The OLDER E-STOP frames of this service on a CAN bus (identifiers 1 and 2 with a check byte), and the "safe" heartbeat that makes the chain fail safe.
+"""The OLDER E-STOP frames of this service on a CAN bus (identifiers 1 and 4 with a check byte), and the "safe" heartbeat that makes the chain fail safe.
 
 The stop frame of the stack is the one HYDRA-UMC defines on identifier 0x001 (`hydra_estop.py`), and it is what the service sends by default (`"protocol": "hydra"`).
 The frames below stay as a secondary path, selected with `"protocol": "legacy"`; this module also holds the configuration of both.
@@ -62,7 +62,7 @@ class CanEStopConfig:
     bitrate: int = 500000
     extended_id: bool = False
     estop_id: int = 0x001
-    heartbeat_id: int = 0x002
+    heartbeat_id: int = 0x004   # the identifier the filter of the brain of HYDRA-UMC listens on (0x002 belongs to its silence announcement)
     heartbeat_period_ms: int = 100
     state_max_age_ms: int = 1000
     # how many times a stop frame is sent in a row (a bus may drop a frame)
