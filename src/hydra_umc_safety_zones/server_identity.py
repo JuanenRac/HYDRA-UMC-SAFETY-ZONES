@@ -37,8 +37,8 @@ import base64
 import binascii
 import hmac
 import json
-import math
 import os
+import sys
 import time
 from dataclasses import dataclass
 from hashlib import sha256
@@ -67,11 +67,8 @@ class Identity:
 
 
 def _is_finite(value: int | float) -> bool:
-    """`math.isfinite`, except that an integer too large for a float is not finite instead of raising OverflowError."""
-    try:
-        return math.isfinite(value)
-    except OverflowError:
-        return False
+    """False for NaN, an infinity and an integer too large for a float (comparing does not convert, so nothing overflows)."""
+    return -sys.float_info.max <= value <= sys.float_info.max
 
 
 def load_identity_key(path: str) -> bytes:
