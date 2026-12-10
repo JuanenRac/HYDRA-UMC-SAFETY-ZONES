@@ -74,6 +74,11 @@ class CanEStopConfig:
     # hydra: also send the safe heartbeat on heartbeat_id (ALIVE on 0x001 belongs to the brain alone and is never sent from here). On by default: without it
     # nothing on the bus changes when this service, its observer or the computer stops, and a brain that watches the heartbeat has nothing to watch
     legacy_heartbeat: bool = True
+    # the heartbeat is sent only for verdicts about what the observer itself reported (a stateful service with an observer token). Without that,
+    # whoever holds the token of the service can send "nothing is there" and keep the machine running with the camera dead
+    heartbeat_needs_observer: bool = True
+    # how far ahead of this clock the time of a verdict may be and still count: more than this is a clock that is wrong, not a fresh verdict
+    state_future_tolerance_ms: int = 500
 
 
 PROTOCOLS = ("hydra", "legacy")
@@ -83,6 +88,7 @@ _INT_BOUNDS = {
     "bitrate": (10_000, 1_000_000),
     "heartbeat_period_ms": (10, 5_000),
     "state_max_age_ms": (50, 60_000),
+    "state_future_tolerance_ms": (0, 5_000),
     "repeat": (1, 10),
 }
 
@@ -96,7 +102,7 @@ def parse_config(raw: object) -> CanEStopConfig:
     if unknown:
         raise CanConfigError(f"unknown field(s) in the CAN configuration: {', '.join(unknown)}")
     values: dict[str, Any] = dict(raw)
-    for name in ("enabled", "extended_id", "legacy_heartbeat"):
+    for name in ("enabled", "extended_id", "legacy_heartbeat", "heartbeat_needs_observer"):
         if name in values and not isinstance(values[name], bool):
             raise CanConfigError(f"{name} must be true or false")
     if "protocol" in values and values["protocol"] not in PROTOCOLS:
@@ -293,8 +299,9 @@ class HeartbeatSender:
             self._thread.join(timeout=2.0)
 
 
-def state_is_safe(last_verdict: dict | None, max_age_ms: int, now_s: Callable[[], float] = time.time) -> bool:
-    """True when the last verdict is READY (or INHIBITED only by the house alarm) and its timestamp is not older than `max_age_ms` (no verdict yet means not safe)."""
+def state_is_safe(last_verdict: dict | None, max_age_ms: int, now_s: Callable[[], float] = time.time, future_tolerance_ms: int = 500) -> bool:
+    """True when the last verdict is READY (or INHIBITED only by the house alarm), its timestamp is not older than `max_age_ms` and not more than
+    `future_tolerance_ms` ahead of the clock (no verdict yet means not safe)."""
     from datetime import datetime, timezone
 
     if not last_verdict:
@@ -315,4 +322,4 @@ def state_is_safe(last_verdict: dict | None, max_age_ms: int, now_s: Callable[[]
     if when.tzinfo is None:
         when = when.replace(tzinfo=timezone.utc)
     age_ms = (now_s() - when.timestamp()) * 1000.0
-    return -max_age_ms <= age_ms <= max_age_ms
+    return -min(future_tolerance_ms, max_age_ms) <= age_ms <= max_age_ms

@@ -76,3 +76,12 @@ Both have 8 data bytes.
 
 The board must (1) stop on a valid stop frame, (2) stop when no valid heartbeat arrives within a few periods, and (3) ignore a frame whose check byte or version is wrong. None of this
 exists in the firmware yet.
+
+## Who the heartbeat believes
+
+The safe heartbeat is sent only for verdicts that rest on the observer's own reports: the service runs `--stateful` and has an `--observer-token`
+(`GET /state` then says `"observationSource": "observer"`). Otherwise the caller of `POST /check` brings its own detections and its own proof that the
+view is fresh, and an empty list would keep the machine running with the camera dead. A service set up any other way sends no heartbeat and says so
+when it starts; `"heartbeat_needs_observer": false` in the CAN configuration restores the earlier behaviour.
+
+A verdict dated more than `state_future_tolerance_ms` (500 by default) ahead of the clock does not count either.

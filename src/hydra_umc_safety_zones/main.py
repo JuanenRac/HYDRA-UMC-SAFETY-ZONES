@@ -520,7 +520,15 @@ def _run_serve(args: argparse.Namespace) -> int:
         if can_config.protocol == "hydra" and not can_config.legacy_heartbeat:
             print('[safety-zones] CAN: WARNING: no safe heartbeat is sent ("legacy_heartbeat": false): nothing on the bus tells the brain if this service stops')
         if can_config.protocol == "legacy" or can_config.legacy_heartbeat:
-            heartbeat.is_safe = lambda: state_is_safe(server.last_verdict(), can_config.state_max_age_ms)
+            observed = server.monitor is not None and bool(server.observer_token)
+            if can_config.heartbeat_needs_observer and not observed:
+                print(
+                    "[safety-zones] CAN: WARNING: NO safe heartbeat will be sent, so a brain that watches it stays stopped: the verdicts must come from an observer "
+                    '(--stateful with --observer-token), or "heartbeat_needs_observer": false in the CAN configuration'
+                )
+            heartbeat.is_safe = lambda: (observed or not can_config.heartbeat_needs_observer) and state_is_safe(
+                server.last_verdict(), can_config.state_max_age_ms, future_tolerance_ms=can_config.state_future_tolerance_ms
+            )
             heartbeat.start()
             print(
                 f"[safety-zones] CAN: safe heartbeat on id {can_config.heartbeat_id:#x} every "

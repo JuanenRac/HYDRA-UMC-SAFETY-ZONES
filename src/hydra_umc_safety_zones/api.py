@@ -788,6 +788,8 @@ class SafetyZonesServer(ThreadingHTTPServer):
         if not isinstance(sdk, dict):
             return
         record = {"sdkSafetyState": dict(sdk), "reason": response.get("reason")}
+        # whose word the verdict rests on: the observer's own heartbeats (stateful service with an observer token) or whatever the caller of /check sent
+        record["observationSource"] = "observer" if self.monitor is not None and self.observer_token else "caller"
         if isinstance(response.get("sdkSafetyStateSignature"), dict):
             record["sdkSafetyStateSignature"] = dict(response["sdkSafetyStateSignature"])
         if response.get("armorInhibitOnly") is True:

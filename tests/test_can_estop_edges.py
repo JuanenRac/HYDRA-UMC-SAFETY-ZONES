@@ -256,8 +256,8 @@ class TestStateIsSafe:
             return (datetime.fromtimestamp(NOW, tz=timezone.utc) - timedelta(milliseconds=offset_ms)).isoformat()
         assert self.safe(verdict(stamp=at(1000))) is True
         assert self.safe(verdict(stamp=at(1001))) is False
-        assert self.safe(verdict(stamp=at(-1000))) is True, "a clock a second ahead is tolerated"
-        assert self.safe(verdict(stamp=at(-1001))) is False
+        assert self.safe(verdict(stamp=at(-500))) is True, "half a second ahead is tolerated"
+        assert self.safe(verdict(stamp=at(-501))) is False
         assert self.safe(verdict(stamp=at(100)), max_age_ms=50) is False
         assert self.safe(verdict(stamp=at(40)), max_age_ms=50) is True
 
