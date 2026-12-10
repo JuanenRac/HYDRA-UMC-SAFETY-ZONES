@@ -1,0 +1,39 @@
+# =============================================================================
+# HYDRA-UMC-SAFETY-ZONES - observer of the stateful mode, systemd unit
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
+# Reads what a tracker sees and sends its heartbeats and checks to the service of this machine with the observer token. The token and the feed
+# come from the same environment files as the service (systemd reads them as root): SAFETY_ZONES_OBSERVER_TOKEN and SAFETY_ZONES_OBSERVER_FEED
+# (a file or an http address of this machine; see docs/OBSERVER.md). Without a feed it runs and the cell stays INHIBITED, saying why.
+[Unit]
+Description=HYDRA-UMC-SAFETY-ZONES observer (heartbeats of the cell tracker)
+After=hydra-umc-safety-zones.service
+PartOf=hydra-umc-safety-zones.service
+
+[Service]
+Type=simple
+User=hydra-umc-safety-zones
+Group=hydra-umc-safety-zones
+WorkingDirectory=/opt/hydra-umc/safety-zones
+Environment=PYTHONPATH=/opt/hydra-umc/safety-zones/src
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/etc/hydra-umc/safety-zones.env
+EnvironmentFile=-/etc/hydra-umc-safety-zones/safety-zones.env
+ExecStart=/usr/bin/python3 -m hydra_umc_safety_zones.main observe
+Restart=on-failure
+# status 2: no observer token or settings that cannot work; trying again changes nothing
+RestartPreventExitStatus=2
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryAccounting=yes
+MemoryHigh=96M
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

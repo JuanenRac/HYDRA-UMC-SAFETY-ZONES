@@ -5,6 +5,8 @@ By default the service keeps no state about the observer. Whoever calls
 the observer vouches for its own freshness. The stateful mode moves that
 evidence to the service.
 
+The program that plays the observer is `observe` (`docs/OBSERVER.md`).
+
 **It has not been tried with a real observer, a real broker or a real
 consumer.** It is tested with a simulated clock and local HTTP clients only.
 

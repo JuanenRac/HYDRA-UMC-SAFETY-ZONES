@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **The observer is now a program of this service (`observe`):** with the stateful mode on out of the box, nothing sent the heartbeats it waits for, so an installed cell could never be released. `observe` reads a feed of what a tracker sees (a file or an address of this machine), takes the observer token from the environment file and sends the heartbeats and checks; `hydra-umc-safety-observer.service` runs it. Without a feed, or with one that is old, broken or says it failed, the cell stays `INHIBITED` and `GET /state` says why. `--simulate` replays a scenario for benches only. No real tracker or camera has been used. See `docs/OBSERVER.md`.
 - **The safe heartbeat believes only the observer (behaviour change):** with a service that is not stateful, whoever could call `POST /check` could send an empty list of detections and keep the heartbeat alive with the camera dead. It is now sent only with `--stateful` and `--observer-token`; `"heartbeat_needs_observer": false` in the CAN configuration restores the old behaviour. `GET /state` says `observationSource`.
 - **A verdict dated in the future no longer keeps the heartbeat:** up to a whole second ahead was accepted; the limit is `state_future_tolerance_ms`, 500 by default.
 

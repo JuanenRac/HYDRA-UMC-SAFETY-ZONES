@@ -11,7 +11,7 @@
 [Unit]
 Description=HYDRA-UMC-SAFETY-ZONES real intrusion-detection/E-STOP-request API
 After=network-online.target
-Wants=network-online.target
+Wants=network-online.target hydra-umc-safety-observer.service
 
 [Service]
 Type=simple

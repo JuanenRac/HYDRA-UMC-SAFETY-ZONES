@@ -35,6 +35,7 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from hydra_umc_safety_zones.api import DEFAULT_STATE_MAX_AGE_S, SafetyZonesServer
+from hydra_umc_safety_zones import observer
 from hydra_umc_safety_zones.config import (
     ConfigError,
     load_detections,
@@ -862,6 +863,12 @@ def build_parser() -> argparse.ArgumentParser:
     keygen_parser.add_argument("--private-out", required=True, help="where the private key (PEM) is written; keep it outside every repository")
     keygen_parser.add_argument("--public-out", required=True, help="where the public key (PEM) is written")
 
+    observe_parser = subparsers.add_parser(
+        "observe",
+        help="The observer of the stateful mode: reads what a tracker sees and sends its heartbeats and checks with the observer token. Without a feed the cell stays INHIBITED.",
+    )
+    observer.add_arguments(observe_parser)
+
     return parser
 
 
@@ -880,6 +887,8 @@ def main(argv: list[str] | None = None) -> int:
         return _run_check(args.zones, args.detections, args.observation, velocity, args.body)
     if args.command == "serve":
         return _run_serve(args)
+    if args.command == "observe":
+        return observer.run(args)
     if args.command == "prepare-config":
         group = args.group if group_exists(args.group) else ""
         try:

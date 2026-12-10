@@ -381,6 +381,12 @@ Builds the robot-body file for `check --body` (or the `robotBody` of `POST /chec
 
 Exports the zones as sphere obstacles, in the `obstacles` format of a path-planner scenario (`{"obstacles": [{"center": {"x", "y", "z"}, "radius": r}]}`), so a planner that only knows spheres can route around the zones. Each box is cut into cubes of side `--cell` (default `0.5` m) and every cube is covered by its circumscribed sphere, so the spheres always contain the whole zone: the export can over-cover a zone but never leaves a corner free. A smaller cell hugs the box more tightly with more spheres; more than 5000 spheres is refused. With `--tool-velocity` (or a `separation` model in the zones file) the zones first grow by the same margin `check` applies. The JSON goes to standard output, or to `--output`. A file that cannot be read exits `3` and writes nothing.
 
+### `observe`
+
+The observer of the stateful mode: reads a feed of what a tracker sees and sends its heartbeats and checks to the service with the observer token.
+`--url`, `--feed`, `--token-file`, `--period`, `--max-age`, `--count` (stop after that many looks) and `--simulate` (bench only). Exit `2` when the
+settings cannot work. See `docs/OBSERVER.md`.
+
 ## Exit codes
 
 | Code | Meaning |
