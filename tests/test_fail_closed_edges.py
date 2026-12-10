@@ -90,7 +90,7 @@ def test_a_body_over_the_limit_is_refused_and_the_server_keeps_answering() -> No
     with running() as (_, port):
         oversize = b"{" + b" " * (MAX_BODY_BYTES + 10) + b"}"
         head = (
-            b"POST /check HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nConnection: close\r\n"
+            b"POST /check HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\nConnection: close\r\n"
             + f"Content-Length: {len(oversize)}\r\n\r\n".encode()
         )
         status, body = _raw_request(port, head, oversize)
@@ -103,7 +103,7 @@ def test_a_body_over_the_limit_is_refused_and_the_server_keeps_answering() -> No
 @pytest.mark.parametrize("length", [b"abc", b"-5"])
 def test_a_content_length_that_is_not_a_size_is_a_400_not_a_crash(length: bytes) -> None:
     with running() as (_, port):
-        head = b"POST /check HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: " + length + b"\r\n\r\n"
+        head = b"POST /check HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Length: " + length + b"\r\n\r\n"
         status, body = _raw_request(port, head)
         assert status == 400
         assert b"error" in body
@@ -111,9 +111,9 @@ def test_a_content_length_that_is_not_a_size_is_a_400_not_a_crash(length: bytes)
 
 def test_a_post_to_another_path_is_a_404_and_a_get_of_it_too() -> None:
     with running() as (_, port):
-        status, _ = _raw_request(port, b"POST /other HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: 2\r\n\r\n", b"{}")
+        status, _ = _raw_request(port, b"POST /other HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Length: 2\r\n\r\n", b"{}")
         assert status == 404
-        status, _ = _raw_request(port, b"GET /other HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+        status, _ = _raw_request(port, b"GET /other HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
         assert status == 404
 
 
@@ -168,7 +168,7 @@ def test_idle_connections_cannot_use_up_the_server() -> None:
                 connection.close()
         # once the idle ones are gone the slots come back
         for _ in range(50):
-            status, _ = _raw_request(port, b"GET /stats HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+            status, _ = _raw_request(port, b"GET /stats HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
             if status == 200:
                 break
         assert status == 200

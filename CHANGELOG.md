@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Security
+
+- **A web page can no longer use this service through the browser of its own machine:** with no token configured, a page opened on the same computer could point its domain at 127.0.0.1 (DNS rebinding) and read from and post to the API. While the service listens on loopback with no token, a request whose `Host` or `Origin` header does not name this machine now gets `421`; `HYDRA_UMC_SAFETY_ZONES_ALLOWED_HOSTS` lists other names to accept (comma separated). A service with a token is not affected.
+
 - **The safe heartbeat on `0x004` is sent by default with the `hydra` protocol too (`legacy_heartbeat` is now `true`):** with CAN configured, the service showed no sign of life on the bus, so a service that crashed, froze or lost its observer changed nothing. It is sent only while the last verdict is `READY` and fresh. `"legacy_heartbeat": false` switches it off and the start says so with a warning. The brain acts on it only in a firmware built to watch it; not tried on a real bus.
 - **The safe heartbeat of the older frames goes out on identifier `0x004` by default (`heartbeat_id`):** that is where the safety-zones filter of the HYDRA-UMC brain listens, and `0x002` now carries the announcement of the silence of the master. A configuration file that sets `heartbeat_id` keeps its value, so one that says 2 has to be changed to 4. CAN stays off as shipped; not tried on a real bus.
 

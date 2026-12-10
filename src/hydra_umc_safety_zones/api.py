@@ -32,6 +32,7 @@ from urllib.parse import urlparse
 
 from .estop import EStopRequest
 from .health_route import HealthRouteMixin
+from .host_guard import HostGuardMixin
 from .hold import HoldDenied, HoldError, HoldRegistry, parse_hold_request
 from .tool_arms import ToolArmError, ToolArmLimitError, ToolArmRegistry, parse_tool_arm_report
 from .server_identity import accepts
@@ -116,7 +117,7 @@ def _read_json_body(handler: BaseHTTPRequestHandler) -> dict:
     return body
 
 
-class Handler(HealthRouteMixin, MetricsHandlerMixin, BaseHTTPRequestHandler):
+class Handler(HostGuardMixin, HealthRouteMixin, MetricsHandlerMixin, BaseHTTPRequestHandler):
     server: "SafetyZonesServer"
     metrics_service = "hydra-umc-safety-zones"
 
