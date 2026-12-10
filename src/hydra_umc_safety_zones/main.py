@@ -517,11 +517,13 @@ def _run_serve(args: argparse.Namespace) -> int:
         _, heartbeat, can_config = can_runtime
         if can_config.protocol == "hydra":
             print("[safety-zones] CAN: stop requests as TRIP frames on id 0x001 (the stack frame of HYDRA-UMC; not tried on a real bus)")
+        if can_config.protocol == "hydra" and not can_config.legacy_heartbeat:
+            print('[safety-zones] CAN: WARNING: no safe heartbeat is sent ("legacy_heartbeat": false): nothing on the bus tells the brain if this service stops')
         if can_config.protocol == "legacy" or can_config.legacy_heartbeat:
             heartbeat.is_safe = lambda: state_is_safe(server.last_verdict(), can_config.state_max_age_ms)
             heartbeat.start()
             print(
-                f"[safety-zones] CAN: {'older ' if can_config.protocol == 'hydra' else ''}safe heartbeat on id {can_config.heartbeat_id:#x} every "
+                f"[safety-zones] CAN: safe heartbeat on id {can_config.heartbeat_id:#x} every "
                 f"{can_config.heartbeat_period_ms} ms only while the last verdict is READY (not tried on a real bus)"
             )
             if can_config.protocol == "legacy":

@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **The safe heartbeat on `0x004` is sent by default with the `hydra` protocol too (`legacy_heartbeat` is now `true`):** with CAN configured, the service showed no sign of life on the bus, so a service that crashed, froze or lost its observer changed nothing. It is sent only while the last verdict is `READY` and fresh. `"legacy_heartbeat": false` switches it off and the start says so with a warning. The brain acts on it only in a firmware built to watch it; not tried on a real bus.
 - **The safe heartbeat of the older frames goes out on identifier `0x004` by default (`heartbeat_id`):** that is where the safety-zones filter of the HYDRA-UMC brain listens, and `0x002` now carries the announcement of the silence of the master. A configuration file that sets `heartbeat_id` keeps its value, so one that says 2 has to be changed to 4. CAN stays off as shipped; not tried on a real bus.
 
 - **Every number of the zones file, of a check and of the settings is checked without an overflow for an integer of any size:** the same check for a finite number, made in fifteen modules, raised an overflow error for an integer too large for a float (and `observation.maxAgeSeconds` converted it unchecked). A test tries a huge integer in every number of the zones, the detections, the robot body, the observation and the stateful and vision settings.

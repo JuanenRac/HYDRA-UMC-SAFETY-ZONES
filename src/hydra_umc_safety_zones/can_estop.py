@@ -71,8 +71,9 @@ class CanEStopConfig:
     protocol: str = "hydra"
     # hydra: a request this long after the previous one starts a new stop (the epoch of the frame goes up by one)
     episode_gap_ms: int = 1000
-    # hydra: also send the older heartbeat on heartbeat_id as a secondary path (ALIVE on 0x001 belongs to the brain alone and is never sent from here)
-    legacy_heartbeat: bool = False
+    # hydra: also send the safe heartbeat on heartbeat_id (ALIVE on 0x001 belongs to the brain alone and is never sent from here). On by default: without it
+    # nothing on the bus changes when this service, its observer or the computer stops, and a brain that watches the heartbeat has nothing to watch
+    legacy_heartbeat: bool = True
 
 
 PROTOCOLS = ("hydra", "legacy")

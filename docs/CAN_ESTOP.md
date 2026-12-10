@@ -27,7 +27,7 @@ The emergency stop of the whole stack is the frame that HYDRA-UMC defines on ide
 ## The older frames (secondary path, `"protocol": "legacy"`)
 
 The frames of earlier versions stay available: identifiers `estop_id` and `heartbeat_id` (1 and 4 by default; `0x004` is the identifier the safety-zones filter of the HYDRA-UMC brain listens on, `0x002` is its silence announcement), a check byte (CRC-8, polynomial `0x07`) and a safe heartbeat. With `"protocol": "hydra"` the
-heartbeat of this path can still be sent on `heartbeat_id` with `"legacy_heartbeat": true`; it is off by default.
+heartbeat of this path is also sent on `heartbeat_id`, so that a brain that watches it notices a service that stopped; `"legacy_heartbeat": false` switches it off.
 
 ## The configuration file
 
@@ -45,12 +45,12 @@ heartbeat of this path can still be sent on `heartbeat_id` with `"legacy_heartbe
   "repeat": 3,
   "protocol": "hydra",
   "episode_gap_ms": 1000,
-  "legacy_heartbeat": false
+  "legacy_heartbeat": true
 }
 ```
 
 Every field is optional (the values above are the defaults, except `enabled`, which is `false`); an unknown field or a wrong value stops the start. `estop_id` must be lower than
-`heartbeat_id` (the lowest identifier wins arbitration, so the stop comes first), `protocol` is `hydra` (the default) or `legacy`, `episode_gap_ms` (50 to 60000) is the silence after which a request starts a new stop, `legacy_heartbeat` switches the older heartbeat on, `repeat` is how many times a stop frame is sent in a row (a bus may drop one) and `state_max_age_ms`
+`heartbeat_id` (the lowest identifier wins arbitration, so the stop comes first), `protocol` is `hydra` (the default) or `legacy`, `episode_gap_ms` (50 to 60000) is the silence after which a request starts a new stop, `legacy_heartbeat` sends the safe heartbeat with the `hydra` protocol too (`true` by default), `repeat` is how many times a stop frame is sent in a row (a bus may drop one) and `state_max_age_ms`
 is the oldest verdict that still counts as healthy. `interface: "virtual"` is python-can's simulator. python-can is an optional dependency (`pip install python-can`).
 
 ## The bytes of the older frames

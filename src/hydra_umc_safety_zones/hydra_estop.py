@@ -17,7 +17,7 @@ The emergency stop of the stack has one frame, defined by HYDRA-UMC, on identifi
 
 Only a TRIP is sent from here. ALIVE and RELEASE belong to the kinematic brain alone: a frame that claims them from another source is treated by every node as a
 TRIP, so this service never sends a heartbeat on 0x001. The older frames of this service (identifiers 1 and 4 with a check byte, see `can_estop.py`) stay as a
-secondary path that is selected with `"protocol": "legacy"`; the heartbeat of that path can still go out on its own identifier with `"legacy_heartbeat": true`.
+secondary path that is selected with `"protocol": "legacy"`; the heartbeat of that path also goes out on its own identifier unless the configuration says `"legacy_heartbeat": false`.
 
 The epoch of this sender is its own count of stops. A node latches on any TRIP whatever the epoch, so a difference with the epoch of the brain never delays a
 stop; the brain learns the epoch it releases for from the frames it hears.

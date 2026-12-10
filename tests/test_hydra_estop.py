@@ -166,8 +166,9 @@ class TestConfiguration:
 
     def test_the_gap_between_stops_and_the_old_heartbeat_switch_are_checked(self) -> None:
         assert ce.parse_config({}).episode_gap_ms == 1000
-        assert ce.parse_config({}).legacy_heartbeat is False
-        assert ce.parse_config({"legacy_heartbeat": True}).legacy_heartbeat is True
+        assert ce.parse_config({}).legacy_heartbeat is True, "the service shows it is alive unless the file says otherwise"
+        assert ce.CanEStopConfig().legacy_heartbeat is True
+        assert ce.parse_config({"legacy_heartbeat": False}).legacy_heartbeat is False
         for bad in ({"episode_gap_ms": 0}, {"episode_gap_ms": 60001}, {"episode_gap_ms": True}, {"legacy_heartbeat": 1}):
             with pytest.raises(ce.CanConfigError):
                 ce.parse_config(bad)
