@@ -78,6 +78,7 @@ GPL-3.0-or-later - see LICENSE
 * 🛑 **E-STOP 请求（v0，不执行）：** 任何最严重越界为"危险"级别的对象都会生成一个真实的 `EStopRequest`，交给 `EStopRequester`——具体为何本项目中的任何部分都从不自行执行物理停止，见下方的设计边界。
 * 🔒 **校准新鲜度强制检查（v0）：** 每个区域集合都携带一个可选的 `calibration`（版本、来源、校准日期、最大有效天数）。`evaluate_safety()` 会在执行任何越界逻辑**之前**先检查它——完全没有校准信息的区域集合、比自身声明的 `max_age_days` 更旧的校准、或日期在未来的校准，始终会解析为 `INHIBITED`，绝不会仅因为没有检测对象靠近某个区域就悄悄退回到 `READY`。
 * 👁️ **观测者健康强制检查(v0):** `evaluate_safety()` 还接受一个可选的 `observation` 状态(活动/非活动、最后观测时间、自身错误)——见 [`docs/CLI_REFERENCE.md`](docs/CLI_REFERENCE.md)。完全没有观测证据、观测者被禁用、观测者报告了内部错误,或观测已过期,都会在任何越界逻辑运行之前解析为 `INHIBITED`——与校准缺失完全一样:崩溃的检测器或刚启动的系统绝不能因为没有报告任何对象就被悄悄读作"确认已清空"。
+* 🎥 **来自摄像头的位置,仅限模拟(`observe` 行为变更):** 数据源必须说明数据来自何处(`evidence`:`camera` 或 `simulator`);未说明,或使用模拟数据源而没有 `--accept-simulated-feed`(仅限测试台)时,单元保持禁止状态。HYDRA-UMC-VISION-NODE 提供一个模拟的人员位置生成器,默认关闭:见 [`docs/OBSERVER.md`](docs/OBSERVER.md)。未使用任何真实摄像头;这不是经过认证的安全功能,不能替代任何物理急停。
 * 🧮 **有限坐标故障保护(v0):** `config.py` 会在 `evaluate_safety()` 运行前拒绝区域或检测文件中任何 `NaN`/`Infinity`/`-Infinity` 的 `x`/`y`/`z` 值,直接解析为 `INHIBITED`(退出码 `3`),而不是用一个无法代表真实点的坐标去评估边界。
 * 🧱 **NaN 不会让分区失效（库内和输入边界都一样）：** `Point3D` 拒绝非有限坐标（NaN 的分区角点会让 `contains()` 永远为假：一个永远不会触发的分区），`AABB.expanded()` 和 `velocity_margin_m()` 拒绝 NaN 或无穷大的裕量与速度（NaN 速度会在每个分区周围构造出一个 NaN 的盒子），`DetectedObject` 不能有 NaN 位置。*（已实现）*
 * 🧍 **物体有范围：** `DetectedObject.radius_m`（JSON `radiusM`，默认 0）把物体变成球体：它会侵入球体触及的每个分区，因此中心在分区外但手臂伸入分区的人也算侵入（`AABB.intersects_sphere`，与 `contains()` 一样包含边界；半径 0 与原来的点行为完全一致）。*（已实现）*

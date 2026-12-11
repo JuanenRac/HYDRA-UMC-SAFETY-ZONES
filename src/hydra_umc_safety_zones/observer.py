@@ -10,9 +10,11 @@ It reads a **feed** of what a tracker sees, in the frame of the zones, and sends
 
 The feed is a file, or an address on this machine (or over https), that gives::
 
-    {"observedAt": "2026-01-01T12:00:00.000Z", "objects": [{"id": "p1", "position": {"x": 1.0, "y": 0.5, "z": 0.0}, "radiusM": 0.3}]}
+    {"evidence": "camera", "observedAt": "2026-01-01T12:00:00.000Z", "objects": [{"id": "p1", "position": {"x": 1.0, "y": 0.5, "z": 0.0}, "radiusM": 0.3}]}
 
-with an optional ``"error": "<what failed>"`` when the tracker knows it cannot see.
+or ``{"evidence": "camera", "error": "<what failed>"}`` when the tracker knows it cannot see (the ``CellPositions`` contract of the SDK). ``evidence`` says
+where the data comes from. A feed that does not say it is not believed, and one that says ``"simulator"`` is believed only with ``--accept-simulated-feed``,
+which is for benches: the installed unit never passes it.
 
 It fails closed. No feed configured, a feed that cannot be read, that is old, dated in the future or malformed is sent as a failed observation, so the
 service answers INHIBITED and says why; it is never turned into "nothing in the cell". A program that stops is a heartbeat that stops, which the service
@@ -49,6 +51,7 @@ DEFAULT_URL = "http://127.0.0.1:8108"
 DEFAULT_PERIOD_S = 0.3
 DEFAULT_MAX_AGE_S = 1.0
 MAX_FEED_BYTES = 256 * 1024
+CAMERA, SIMULATOR = "camera", "simulator"  # the values of `evidence`
 TIMEOUT_S = 1.0
 _LOOPBACK = ("127.0.0.1", "localhost", "::1")
 
@@ -83,7 +86,7 @@ def _timestamp(moment: datetime) -> str:
     return moment.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
-def parse_feed(raw: bytes, now: datetime, max_age_s: float) -> tuple[datetime, list[dict[str, Any]]]:
+def parse_feed(raw: bytes, now: datetime, max_age_s: float, accept_simulated: bool = False) -> tuple[datetime, list[dict[str, Any]]]:
     """The instant and the objects of a feed answer, or FeedError. An answer without `objects` is not an empty cell."""
     if len(raw) > MAX_FEED_BYTES:
         raise FeedError("the answer of the feed is too large")
@@ -95,6 +98,11 @@ def parse_feed(raw: bytes, now: datetime, max_age_s: float) -> tuple[datetime, l
         raise FeedError("the feed is not a JSON object")
     if data.get("error"):
         raise FeedError(f"the tracker reports: {str(data['error'])[:200]}")
+    evidence = data.get("evidence")
+    if evidence not in (CAMERA, SIMULATOR):
+        raise FeedError(f'the feed does not say where its data comes from (evidence: "{CAMERA}" or "{SIMULATOR}")')
+    if evidence == SIMULATOR and not accept_simulated:
+        raise FeedError("the feed is a simulation (evidence: simulator), which does not release a cell (--accept-simulated-feed, benches only)")
     stamp = data.get("observedAt")
     if not isinstance(stamp, str):
         raise FeedError("the feed has no observedAt")
@@ -121,8 +129,9 @@ def parse_feed(raw: bytes, now: datetime, max_age_s: float) -> tuple[datetime, l
 class Feed:
     """The feed named by the operator: a file path or an address."""
 
-    def __init__(self, source: str, max_age_s: float) -> None:
+    def __init__(self, source: str, max_age_s: float, accept_simulated: bool = False) -> None:
         self.max_age_s = max_age_s
+        self.accept_simulated = accept_simulated
         self.address = ""
         self.path: Path | None = None
         if "://" in source:
@@ -140,7 +149,7 @@ class Feed:
                     raw = answer.read(MAX_FEED_BYTES + 1)
         except (OSError, ValueError) as exc:  # urllib errors are OSError
             raise FeedError(f"the feed cannot be read ({type(exc).__name__})") from None
-        return parse_feed(raw, now, self.max_age_s)
+        return parse_feed(raw, now, self.max_age_s, self.accept_simulated)
 
 
 class NoFeed:
@@ -232,6 +241,8 @@ class Observer:
 def build_observer(args: argparse.Namespace, environ: dict[str, str]) -> Observer:
     if args.simulate and (args.feed or environ.get(FEED_ENV, "").strip()):
         raise ObserverError("--simulate and a feed exclude each other")
+    if args.accept_simulated_feed and args.simulate:
+        raise ObserverError("--accept-simulated-feed is about a feed; --simulate reads none")
     if args.token_file:
         try:
             token = Path(args.token_file).read_text(encoding="utf-8-sig").strip()
@@ -249,7 +260,7 @@ def build_observer(args: argparse.Namespace, environ: dict[str, str]) -> Observe
     if not (is_finite(period) and 0.05 <= period <= 10 and is_finite(max_age) and 0.05 <= max_age <= 60):
         raise ObserverError("the period is 0.05 to 10 seconds and the maximum age 0.05 to 60")
     feed = args.feed or environ.get(FEED_ENV, "").strip()
-    source: Any = Simulator(args.simulate) if args.simulate else Feed(feed, max_age) if feed else NoFeed()
+    source: Any = Simulator(args.simulate) if args.simulate else Feed(feed, max_age, args.accept_simulated_feed) if feed else NoFeed()
     return Observer(source, args.url or environ.get(URL_ENV, "").strip() or DEFAULT_URL, token, max_age, period)
 
 
@@ -260,6 +271,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--period", type=float, default=None, help=f"seconds between two looks (default: {PERIOD_ENV} or {DEFAULT_PERIOD_S})")
     parser.add_argument("--max-age", type=float, default=None, help=f"the oldest look of the tracker that counts, in seconds (default: {MAX_AGE_ENV} or {DEFAULT_MAX_AGE_S})")
     parser.add_argument("--simulate", default="", help="BENCH ONLY: replay a scenario file instead of a feed; the cell is what the file says, not what is there")
+    parser.add_argument("--accept-simulated-feed", action="store_true", help='BENCH ONLY: believe a feed that says "evidence": "simulator" (a simulated camera); without this the cell stays INHIBITED')
     parser.add_argument("--count", type=int, default=0, help="stop after this many looks (default: never)")
 
 
@@ -271,6 +283,8 @@ def run(args: argparse.Namespace, environ: dict[str, str] | None = None, sleep: 
         return 2
     if args.simulate:
         print("[safety-observer] WARNING: SIMULATION: the observations come from a file, not from the cell. Never use this on a machine that can move.", file=sys.stderr)
+    elif args.accept_simulated_feed:
+        print("[safety-observer] WARNING: SIMULATION: a simulated feed is accepted, so the observations may not be of the cell. Never use this on a machine that can move.", file=sys.stderr)
     elif isinstance(observer.source, NoFeed):
         print(f"[safety-observer] WARNING: no detection feed ({FEED_ENV}): the cell stays INHIBITED until one is configured", file=sys.stderr)
     print(f"[safety-observer] reporting to {observer.url}", flush=True)

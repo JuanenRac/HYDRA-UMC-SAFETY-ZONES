@@ -82,6 +82,9 @@ def observer_for(url: str, *extra: str, token: str = TOKEN) -> obs.Observer:
 
 
 def write_feed(path: Path, **content) -> str:
+    content = {"evidence": "camera", **content}
+    if content["evidence"] is None:
+        del content["evidence"]
     path.write_text(json.dumps(content), encoding="utf-8")
     return str(path)
 
@@ -91,6 +94,15 @@ def test_a_fresh_empty_feed_releases_the_cell_and_the_verdict_is_the_observers(s
     assert observer_for(service, "--feed", feed, "--max-age", "30").step() == "ready"
     answer = state(service)
     assert answer["observationSource"] == "observer"
+
+
+def test_a_simulated_feed_releases_the_cell_only_with_the_bench_switch(service, tmp_path, capsys) -> None:
+    feed = write_feed(tmp_path / "feed.json", evidence="simulator", observedAt=stamp(), objects=[])
+    assert observer_for(service, "--feed", feed, "--max-age", "30").step().startswith("inhibited: the feed is a simulation")
+    assert observer_for(service, "--feed", feed, "--max-age", "30", "--accept-simulated-feed").step() == "ready"
+    args = build_parser().parse_args(["observe", "--url", service, "--feed", feed, "--max-age", "30", "--accept-simulated-feed", "--count", "1"])
+    assert obs.run(args, {obs.TOKEN_ENV: TOKEN}) == 0
+    assert "SIMULATION" in capsys.readouterr().err
 
 
 def test_somebody_in_the_zone_is_danger(service, tmp_path) -> None:
@@ -106,7 +118,10 @@ def test_somebody_in_the_zone_is_danger(service, tmp_path) -> None:
     {"observedAt": "2026-01-01T00:00:00", "objects": []},
     {"observedAt": 0, "objects": [], "error": "camera lost"},
     {"observedAt": 0, "objects": [{"id": "p1"}]},
-], ids=["old", "future", "no-time", "no-objects", "no-zone", "tracker-error", "bad-object"])
+    {"observedAt": 0, "objects": [], "evidence": None},
+    {"observedAt": 0, "objects": [], "evidence": "bench"},
+    {"observedAt": 0, "objects": [], "evidence": "simulator"},
+], ids=["old", "future", "no-time", "no-objects", "no-zone", "tracker-error", "bad-object", "no-evidence", "unknown-evidence", "simulator"])
 def test_a_feed_that_cannot_be_believed_never_releases_the_cell(service, tmp_path, content) -> None:
     good = write_feed(tmp_path / "good.json", observedAt=stamp(), objects=[])
     assert observer_for(service, "--feed", good, "--max-age", "30").step() == "ready"
@@ -155,6 +170,7 @@ def test_the_command_says_it_is_a_simulation_and_stops_after_the_count(service, 
     (["--max-age", "nan"], {obs.TOKEN_ENV: TOKEN}),
     (["--simulate", "scenario.json", "--feed", "feed.json"], {obs.TOKEN_ENV: TOKEN}),
     (["--simulate", "no-such-scenario.json"], {obs.TOKEN_ENV: TOKEN}),
+    (["--simulate", "scenario.json", "--accept-simulated-feed"], {obs.TOKEN_ENV: TOKEN}),
     (["--token-file", "no-such-token"], {}),
 ])
 def test_settings_that_cannot_work_end_the_start(arguments, environment, capsys) -> None:
@@ -170,4 +186,5 @@ def test_the_installed_unit_runs_the_observer_without_the_simulator() -> None:
     unit = (ROOT / "systemd" / "hydra-umc-safety-observer.service").read_text(encoding="utf-8")
     start = next(line for line in unit.splitlines() if line.startswith("ExecStart="))
     assert start.endswith("hydra_umc_safety_zones.main observe")
+    assert "--accept-simulated-feed" not in unit and "--simulate" not in unit
     assert "EnvironmentFile=-/etc/hydra-umc-safety-zones/safety-zones.env" in unit

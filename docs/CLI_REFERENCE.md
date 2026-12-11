@@ -384,7 +384,7 @@ Exports the zones as sphere obstacles, in the `obstacles` format of a path-plann
 ### `observe`
 
 The observer of the stateful mode: reads a feed of what a tracker sees and sends its heartbeats and checks to the service with the observer token.
-`--url`, `--feed`, `--token-file`, `--period`, `--max-age`, `--count` (stop after that many looks) and `--simulate` (bench only). Exit `2` when the
+`--url`, `--feed`, `--token-file`, `--period`, `--max-age`, `--count` (stop after that many looks), `--simulate` (bench only) and `--accept-simulated-feed` (bench only: believe a feed that says `"evidence": "simulator"`; a feed without `evidence` is never believed). Exit `2` when the
 settings cannot work. See `docs/OBSERVER.md`.
 
 ## Exit codes

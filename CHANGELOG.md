@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- **The observer asks the feed where its data comes from, and does not release a cell with a simulation (behaviour change):** the feed must declare `"evidence": "camera"` or `"simulator"` (the `CellPositions` contract of the SDK); without it the cell stays `INHIBITED`. A `simulator` feed, such as the simulated people positions of HYDRA-UMC-VISION-NODE, is believed only with `observe --accept-simulated-feed`, for benches; the installed unit never passes it. Tested in simulation only; positions from a camera replace no physical stop and this is not a certified safety function.
+
 ## [0.2.9] - The observer program, a heartbeat that believes only the observer and hardening
 
 - **The observer is now a program of this service (`observe`):** with the stateful mode on out of the box, nothing sent the heartbeats it waits for, so an installed cell could never be released. `observe` reads a feed of what a tracker sees (a file or an address of this machine), takes the observer token from the environment file and sends the heartbeats and checks; `hydra-umc-safety-observer.service` runs it. Without a feed, or with one that is old, broken or says it failed, the cell stays `INHIBITED` and `GET /state` says why. `--simulate` replays a scenario for benches only. No real tracker or camera has been used. See `docs/OBSERVER.md`.
