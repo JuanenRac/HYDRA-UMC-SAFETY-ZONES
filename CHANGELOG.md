@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **No workflow runs on a timer any more:** the scheduled triggers (and the notice sent to the central dashboard, where there was one) are removed, so GitHub Actions only works on the software of this repository when it changes or when a person starts it.
+
 - **The observer asks the feed where its data comes from, and does not release a cell with a simulation (behaviour change):** the feed must declare `"evidence": "camera"` or `"simulator"` (the `CellPositions` contract of the SDK); without it the cell stays `INHIBITED`. A `simulator` feed, such as the simulated people positions of HYDRA-UMC-VISION-NODE, is believed only with `observe --accept-simulated-feed`, for benches; the installed unit never passes it. Tested in simulation only; positions from a camera replace no physical stop and this is not a certified safety function.
 
 ## [0.2.9] - The observer program, a heartbeat that believes only the observer and hardening
