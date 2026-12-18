@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.3.0] - The observer asks its feed where the data comes from and no scheduled workflows
+
 - **The shared project tool and validator are refreshed:** `doctor` counts a CHANGELOG note written right under the version heading, and the ecosystem release check reports a clear problem when `repositories` is not a list.
 - **The README is regenerated from its source:** the iOS app is listed as SwiftUI in the related repositories, in the eight languages.
 
