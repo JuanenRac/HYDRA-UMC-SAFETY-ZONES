@@ -1,3 +1,5 @@
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
 from hydra_umc_safety_zones.breach import Breach
 from hydra_umc_safety_zones.estop import NullEStopRequester, request_estop_for
 from hydra_umc_safety_zones.geometry import Point3D

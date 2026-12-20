@@ -1,3 +1,5 @@
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
 from hydra_umc_safety_zones.breach import DetectedObject, check_breaches, worst_level_per_object
 from hydra_umc_safety_zones.geometry import AABB, Point3D
 from hydra_umc_safety_zones.zones import Zone, ZoneLevel
