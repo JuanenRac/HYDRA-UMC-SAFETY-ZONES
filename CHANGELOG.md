@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- More tests of the observer feed, its settings and the fault events, with no network and no broker: every refusal of an address, a feed answer, a scenario, a token and a period, and the broker settings and the publisher without a client or without paho.
+
 ### Changed
 
 - The name and e-mail of the author are now in the file headers.
