@@ -4,6 +4,7 @@
 
 ### Added
 
+- A screenshot of the command line in the README, in the eight languages, from a real run with made-up sample data.
 - More tests of the observer feed, its settings and the fault events, with no network and no broker: every refusal of an address, a feed answer, a scenario, a token and a period, and the broker settings and the publisher without a client or without paho.
 
 ### Changed

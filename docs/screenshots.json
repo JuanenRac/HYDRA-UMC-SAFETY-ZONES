@@ -1,0 +1,27 @@
+{
+  "screens": [
+    {
+      "file": "check.png",
+      "alt": {
+        "en": "Zone check",
+        "es": "Comprobación de zonas",
+        "fr": "Vérification des zones",
+        "it": "Controllo delle zone",
+        "de": "Zonenprüfung",
+        "zh": "区域检查",
+        "ja": "ゾーン確認",
+        "pt": "Verificação de zonas"
+      },
+      "caption": {
+        "en": "`check` with an object inside the danger zone, and the same check refused because the zones have no calibration.",
+        "es": "`check` con un objeto dentro de la zona de peligro, y la misma comprobación rechazada porque las zonas no tienen calibración.",
+        "fr": "`check` avec un objet dans la zone de danger, et la même vérification refusée car les zones n'ont pas de calibration.",
+        "it": "`check` con un oggetto nella zona di pericolo, e lo stesso controllo rifiutato perché le zone non hanno calibrazione.",
+        "de": "`check` mit einem Objekt in der Gefahrenzone, und dieselbe Prüfung abgelehnt, weil die Zonen keine Kalibrierung haben.",
+        "zh": "`check`：物体位于危险区内；以及因区域缺少标定而被拒绝的同一检查。",
+        "ja": "危険ゾーンに物体がある場合の `check` と、ゾーンに校正がないため拒否された同じ確認。",
+        "pt": "`check` com um objeto dentro da zona de perigo, e a mesma verificação recusada porque as zonas não têm calibração."
+      }
+    }
+  ]
+}
