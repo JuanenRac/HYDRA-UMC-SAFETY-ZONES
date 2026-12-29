@@ -25,7 +25,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-> **安全与安防现状:**本生态系统不是经认证的安全系统。目前尚无硬件 E-STOP 通路,没有由固件强制执行的限位或联锁,也没有经过验证的运动指令;固件映像使用 CRC-32 和 Ed25519 签名校验,发布构建会拒绝已公开的开发密钥(中继之后的 URTC 引导程序不再使用共享密钥:主板用公钥表校验 Ed25519 记录,扩展板只有在主板确认了该确切映像之后才会安装它);TLS 与双向 TLS 均为可选项,默认关闭;自制电路板尚未组装或测试。在依赖此处任何说法来保障人身安全之前,请先阅读[安全基线](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/SECURITY_BASELINE.md)和[威胁模型](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/THREAT_MODEL.md)。
+> **安全与安防现状:**本生态系统不是经认证的安全系统。目前尚无硬件 E-STOP 通路,没有由固件强制执行的限位或联锁;运动指令仅在一台 3D 打印机和一台贴片机上驱动过真实机器(未在 CNC 或激光机上),这里的任何停止都不是安全功能;固件映像使用 CRC-32 和 Ed25519 签名校验,发布构建会拒绝已公开的开发密钥(中继之后的 URTC 引导程序不再使用共享密钥:主板用公钥表校验 Ed25519 记录,扩展板只有在主板确认了该确切映像之后才会安装它);TLS 与双向 TLS 均为可选项,默认关闭;自制电路板尚未组装或测试。在依赖此处任何说法来保障人身安全之前,请先阅读[安全基线](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/SECURITY_BASELINE.md)和[威胁模型](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/THREAT_MODEL.md)。
 
 ---
 
@@ -185,6 +185,16 @@ Node 系列的其他项目一样——这里不存在 `hardware/`/`firmware/` �
 * **校准检查在任何越界逻辑之前执行，绝不在之后** —— `evaluate_safety()` 会在校准缺失或过期的那一刻立即返回 `INHIBITED`，甚至在调用 `check_breaches()` 之前。这是刻意为之：过期的校准意味着区域几何本身已不可信，因此针对它运行越界检查的结果同样毫无意义——先检查校准也意味着过期的校准始终会胜过看起来像真实"危险"越界的结果，而不是反过来。
 * **缺少 `"calibration"` 键仍可成功加载，只是意味着 `INHIBITED`** —— `load_zone_set()` 绝不会仅因为某个区域文件早于此功能存在、或是手写而没有校准元数据就抛出错误；它按设计在评估阶段安全失败，而不是在加载阶段失败。
 * **`--observation`/`"observation"` 仅在接口层面是可选的，在安全层面并非如此** —— 从不传递它的调用方每次都会得到一个诚实的 `INHIBITED`，绝不会崩溃，也绝不会悄悄得到 `READY`；这在为尚未更新的调用方保持解析层向后兼容的同时，关闭了空 `objects` 列表与真实、活动的观测者确认单元已清空这两种情况无法区分的真实漏洞。
+
+## 🖼️ 屏幕截图
+
+在测试台上使用虚构的示例数据截取，背后没有真实的安装。
+
+<p align="center">
+  <img src="images/screenshots/check.png" alt="区域检查" width="100%">
+</p>
+
+<p align="center"><em>`check`：物体位于危险区内；以及因区域缺少标定而被拒绝的同一检查。</em></p>
 
 ## 🔒 安全与防护
 
@@ -414,7 +424,7 @@ HYDRA-UMC-SAFETY-ZONES/
 │   └── main.py                   入口点 + 真实的 `check` 子命令
 ├── tests/                        真实测试：几何、越界、校准、观测、safety_state、estop、配置、api、CLI
 ├── docs/                         文档与安全标准
-├── images/                       媒体与图表
+├── images/                       README 横幅和截图
 ├── systemd/                      服务单元
 ├── tools/                        项目工具和 CI 检查
 ├── .github/                      CI 工作流和 Issue 模板

@@ -25,7 +25,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-> **Stand von Sicherheit (Safety) und Security:** Dieses Ökosystem ist kein zertifiziertes Sicherheitssystem. Es gibt noch keinen Hardware-E-STOP-Pfad, keine von der Firmware durchgesetzten Grenzen oder Verriegelungen und keinen verifizierten Bewegungsbefehl; Firmware-Images werden mit CRC-32 und einer Ed25519-Signatur geprüft, und ein Release-Build verweigert die veröffentlichten Entwicklungsschlüssel (die URTC-Bootloader hinter dem Relais verwenden keinen gemeinsamen Schlüssel mehr: die Hauptplatine prüft einen Ed25519-Eintrag gegen eine Tabelle öffentlicher Schlüssel, und eine Erweiterungsplatine installiert ein Abbild nur, wenn die Hauptplatine ihr genau dieses Abbild bestätigt hat); TLS und gegenseitiges TLS sind optional und standardmäßig aus; noch keine eigene Platine wurde bestückt oder getestet. Lesen Sie die [Sicherheitsbasis](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/SECURITY_BASELINE.md) und das [Bedrohungsmodell](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/THREAT_MODEL.md), bevor Sie sich für die Sicherheit einer Person auf eine Aussage hier verlassen.
+> **Stand von Sicherheit (Safety) und Security:** Dieses Ökosystem ist kein zertifiziertes Sicherheitssystem. Es gibt noch keinen Hardware-E-STOP-Pfad, keine von der Firmware durchgesetzten Grenzen oder Verriegelungen; Bewegungsbefehle haben echte Maschinen nur an einem 3D-Drucker und einem Bestückungsautomaten bewegt (nicht an einer CNC oder einem Laser), und kein Stopp hier ist eine Sicherheitsfunktion; Firmware-Images werden mit CRC-32 und einer Ed25519-Signatur geprüft, und ein Release-Build verweigert die veröffentlichten Entwicklungsschlüssel (die URTC-Bootloader hinter dem Relais verwenden keinen gemeinsamen Schlüssel mehr: die Hauptplatine prüft einen Ed25519-Eintrag gegen eine Tabelle öffentlicher Schlüssel, und eine Erweiterungsplatine installiert ein Abbild nur, wenn die Hauptplatine ihr genau dieses Abbild bestätigt hat); TLS und gegenseitiges TLS sind optional und standardmäßig aus; noch keine eigene Platine wurde bestückt oder getestet. Lesen Sie die [Sicherheitsbasis](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/SECURITY_BASELINE.md) und das [Bedrohungsmodell](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/THREAT_MODEL.md), bevor Sie sich für die Sicherheit einer Person auf eine Aussage hier verlassen.
 
 ---
 
@@ -152,6 +152,16 @@ CM5 + Hailo-8 ist handelsübliche Hardware ohne eigenes zu entwerfendes Board, d
 * **Die Kalibrierung wird vor jeglicher Verletzungslogik geprüft, nie danach** - `evaluate_safety()` gibt `INHIBITED` zurück, sobald die Kalibrierung fehlt oder abgelaufen ist, noch bevor `check_breaches()` überhaupt aufgerufen wird. Das ist beabsichtigt: eine abgelaufene Kalibrierung bedeutet, dass der Zonengeometrie selbst nicht zu trauen ist, also wäre das Ergebnis einer Verletzungsprüfung dagegen ohnehin bedeutungslos - die Kalibrierung zuerst zu prüfen bedeutet auch, dass eine abgelaufene Kalibrierung immer über das gewinnt, was sonst wie eine echte Danger-Verletzung aussähe, nicht umgekehrt.
 * **Eine fehlende `"calibration"`-Schlüssel lädt erfolgreich, es bedeutet nur `INHIBITED`** - `load_zone_set()` löst nie einen Fehler aus, nur weil eine Zonendatei älter als dieses Feature ist oder von Hand ohne Kalibrierungsmetadaten geschrieben wurde; sie schlägt per Design zum Zeitpunkt der Auswertung sicher fehl, nicht beim Laden.
 * **`--observation`/`"observation"` ist auf Schnittstellenebene optional, nicht auf Sicherheitsebene** - ein Aufrufer, der es nie übergibt, erhält jedes Mal ein ehrliches `INHIBITED`, nie einen Absturz und nie ein stillschweigendes `READY`; das hält die Parsing-Schicht rückwärtskompatibel für noch nicht aktualisierte Aufrufer und schließt gleichzeitig die echte Lücke, in der eine leere `objects`-Liste nicht von einem echten, aktiven Beobachter zu unterscheiden war, der die Zelle als frei bestätigt.
+
+## 🖼️ Screenshots
+
+Aufgenommen auf einem Prüfstand mit erfundenen Beispieldaten und ohne eine echte Anlage dahinter.
+
+<p align="center">
+  <img src="images/screenshots/check.png" alt="Zonenprüfung" width="100%">
+</p>
+
+<p align="center"><em>`check` mit einem Objekt in der Gefahrenzone, und dieselbe Prüfung abgelehnt, weil die Zonen keine Kalibrierung haben.</em></p>
 
 ## 🔒 Sicherheit und Schutz
 
@@ -371,7 +381,7 @@ HYDRA-UMC-SAFETY-ZONES/
 │   └── main.py                   Einstiegspunkt + echter `check`-Subbefehl
 ├── tests/                        Echte Tests: Geometrie, Verletzungen, Kalibrierung, Beobachtung, safety_state, estop, Config, api, CLI
 ├── docs/                         Dokumentation und Sicherheitsnormen
-├── images/                       Medien und Diagramme
+├── images/                       README-Banner und Screenshots
 ├── systemd/                      Dienst-Unit
 ├── tools/                        Projektwerkzeuge und CI-Prüfungen
 ├── .github/                      CI-Workflow und Issue-Vorlagen
