@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.3.1] - Self filter, safe CAN heartbeat and service fixes
+
 ### Fixed
 
 - **The self filter no longer hides a detection without a size:** a person next to the arm reported as a bare point could be dropped as the robot itself. A detection needs a `radiusM` above zero to be taken for a link, and `self_filter_margin_m` may be 0.1 m at most (behaviour change: a zones file with a larger margin is refused).
