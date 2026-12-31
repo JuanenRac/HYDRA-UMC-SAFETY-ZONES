@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **The safe CAN heartbeat now starts with the factory setting:** `serve` read the observer token after it had decided whether to send the heartbeat, so with `--stateful` and `--observer-token` set nothing was sent unless the protection `heartbeat_needs_observer` was switched off.
+- **The installed service may open a CAN bus:** the unit did not allow the `AF_CAN` address family, so `--can-estop-config` with `socketcan` ended the start. Not tried on a real bus.
+
 - READMEs: the safety note says which real machines motion commands have moved (a 3D printer and a pick and place machine, not a CNC or a laser).
 
 ### Added

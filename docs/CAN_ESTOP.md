@@ -52,6 +52,7 @@ heartbeat of this path is also sent on `heartbeat_id`, so that a brain that watc
 Every field is optional (the values above are the defaults, except `enabled`, which is `false`); an unknown field or a wrong value stops the start. `estop_id` must be lower than
 `heartbeat_id` (the lowest identifier wins arbitration, so the stop comes first), `protocol` is `hydra` (the default) or `legacy`, `episode_gap_ms` (50 to 60000) is the silence after which a request starts a new stop, `legacy_heartbeat` sends the safe heartbeat with the `hydra` protocol too (`true` by default), `repeat` is how many times a stop frame is sent in a row (a bus may drop one) and `state_max_age_ms`
 is the oldest verdict that still counts as healthy. `interface: "virtual"` is python-can's simulator. python-can is an optional dependency (`pip install python-can`).
+On a CM5 it is the package `python3-can`, which the installer of HYDRA-UMC-OS asks for, and the unit allows the `AF_CAN` address family that SocketCAN needs.
 
 ## The bytes of the older frames
 
