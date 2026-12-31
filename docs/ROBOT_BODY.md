@@ -53,7 +53,7 @@ the figures above; `false`, or no `robot_body` key at all, is off.
   **`margin_m`** (extra radius for every segment, not negative),
   **`max_segments`** (1 to 1024) and **`max_pieces_per_segment`** (1 to 10000) are
   the tuning of the installation. **`self_filter`** (default `false`) and
-  **`self_filter_margin_m`** (default 0, not negative) are described in "The robot is not an
+  **`self_filter_margin_m`** (default 0, from 0 to 0.1) are described in "The robot is not an
   intruder" below. They live in the zones file, not in the code.
   Unknown fields, wrong types and out-of-range values make the **whole file
   invalid**.
@@ -220,9 +220,11 @@ A camera that sees the arm reports it as a detected object. With `"self_filter":
 feature enabled) a detection is treated as the robot itself, and left out of the intrusion check,
 only when **all** of this holds: the request carries a robot body, and the **whole sphere** of the
 detection (its position and its radius) lies inside the capsule of **one** segment, whose declared
-radius may be grown by `self_filter_margin_m` and by nothing else. A detection that sticks out of
-the link, or is just near it, stays and is judged like any other object, so a person standing next
-to the arm is never hidden. The body itself is still compared with the zones, so the arm entering a
+radius may be grown by `self_filter_margin_m` (0.1 m at most; a larger value is refused when the
+file is loaded) and by nothing else. A detection without a `radiusM` above zero is a point of
+unknown size and is never left out. A detection that sticks out of the link, or is just near it,
+stays and is judged like any other object. A detector that reports a radius smaller than what it
+sees can still have a small object inside that margin taken for the arm. The body itself is still compared with the zones, so the arm entering a
 zone is a breach whether or not its reflection is filtered. A detection whose id starts with
 `robot:` is refused as before, filter or not. The filter is off by default; without a body it does
 nothing. It is tested with computed reference points only.

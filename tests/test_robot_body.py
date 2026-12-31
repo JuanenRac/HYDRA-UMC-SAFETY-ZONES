@@ -570,3 +570,18 @@ def test_a_reserved_robot_id_is_still_refused_even_when_the_filter_would_drop_it
     zones, body = _arm_in_fence_zone()
     spoof = (DetectedObject("robot:forearm", Point3D(0.5, 0, 1), 0.0),)
     assert _verdict(zones, body, spoof) is SafetyState.INHIBITED
+
+
+def test_a_detection_without_a_size_is_never_taken_for_the_robot() -> None:
+    zones, body = _arm_in_fence_zone()
+    zone_set = parse_zone_set(_zones({"enabled": True, "self_filter": True, "self_filter_margin_m": 0.1}))
+    parsed = parse_robot_body(body, zone_set.robot_body)
+    segment = parsed.segments[0]
+    point = (DetectedObject("person", segment.end, 0.0),)
+    assert split_self_detections(point, parsed, zone_set.robot_body) == (point, ())
+
+
+def test_the_tolerance_of_the_self_filter_has_a_ceiling() -> None:
+    parse_zone_set(_zones({"enabled": True, "self_filter": True, "self_filter_margin_m": 0.1}))
+    with pytest.raises(ConfigError):
+        parse_zone_set(_zones({"enabled": True, "self_filter": True, "self_filter_margin_m": 0.2}))

@@ -39,7 +39,8 @@ PrivateTmp=true
 PrivateDevices=true
 ProtectHome=true
 ProtectSystem=strict
-RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+# AF_CAN: the stop frame and the safe heartbeat of --can-estop-config open a SocketCAN socket
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_CAN
 
 # A real, initial cgroup memory ceiling - conservative defaults, meant to be refined once real telemetry from this service running on the CM5 exists, never removed back to unlimited.
 MemoryAccounting=yes

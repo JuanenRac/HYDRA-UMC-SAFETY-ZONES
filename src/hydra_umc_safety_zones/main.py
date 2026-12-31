@@ -501,6 +501,7 @@ def _run_serve(args: argparse.Namespace) -> int:
         print(f"[safety-zones] fatal: could not start the HTTP API on {addr}:{port}: {exc}", file=sys.stderr)
         return 2
     server.motion_limit = motion_limit_settings
+    server.observer_token = args.observer_token or None  # set before anything below asks who is observing (the CAN heartbeat does)
     if motion_limit_settings.enabled:
         print("[safety-zones] motion limit: the limit of the tool speed of a motion request (motionLimitMmS of POST /check) grows the zones; without one the ceiling of 250 mm/s is used (an order, not a measurement)")
     if args.hold:
@@ -631,7 +632,6 @@ def _run_serve(args: argparse.Namespace) -> int:
     for source, what, _gate in server._gates_that_request():  # noqa: SLF001
         where = "on the CAN bus" if can_runtime else "recorded only: there is no --can-estop-config"
         print(f"[safety-zones] {source}: requestStop is on, the safe stop of the {what} is also requested as an E-STOP ({where})")
-    server.observer_token = args.observer_token or None
     if server.observer_token:
         print("[safety-zones] observer token on: POST /check and /heartbeat accept only it (or an administrator of the server)")
     server.identity_key = identity_key
