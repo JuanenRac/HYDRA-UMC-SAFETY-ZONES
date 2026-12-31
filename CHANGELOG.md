@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **The self filter no longer hides a detection without a size:** a person next to the arm reported as a bare point could be dropped as the robot itself. A detection needs a `radiusM` above zero to be taken for a link, and `self_filter_margin_m` may be 0.1 m at most (behaviour change: a zones file with a larger margin is refused).
 - **The safe CAN heartbeat now starts with the factory setting:** `serve` read the observer token after it had decided whether to send the heartbeat, so with `--stateful` and `--observer-token` set nothing was sent unless the protection `heartbeat_needs_observer` was switched off.
 - **The installed service may open a CAN bus:** the unit did not allow the `AF_CAN` address family, so `--can-estop-config` with `socketcan` ended the start. Not tried on a real bus.
 

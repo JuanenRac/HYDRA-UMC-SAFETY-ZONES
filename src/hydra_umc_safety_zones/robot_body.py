@@ -45,6 +45,8 @@ from hydra_umc_safety_zones.finite import is_finite
 BODY_OBJECT_PREFIX = "robot:"
 # A coordinate beyond this is a mistake (units), not a cell.
 MAX_COORDINATE_M = 1.0e6
+# The most a link may be grown by to take a detection for itself: a larger tolerance starts to reach whoever stands next to the arm.
+MAX_SELF_FILTER_MARGIN_M = 0.1
 _EPSILON_M = 1.0e-9
 _EPSILON_PER_M = 1.0e-12
 
@@ -68,7 +70,7 @@ class RobotBodySettings:
     - ``max_segments`` and ``max_pieces_per_segment``: ceilings so that a request cannot make the check unbounded.
     - ``self_filter`` True (off by default): a detection that lies entirely inside one link of the robot is the robot seen by its own camera and is
       dropped before the zones are checked (see ``split_self_detections``); ``self_filter_margin_m`` is the tolerance, in metres, that a link's declared
-      radius is grown by for that test only.
+      radius is grown by for that test only (0.1 at most).
     """
 
     enabled: bool = False
@@ -94,6 +96,8 @@ class RobotBodySettings:
             raise RobotBodyError(f"robot_body.margin_m must not be negative, got {self.margin_m!r}")
         if self.self_filter_margin_m < 0:
             raise RobotBodyError(f"robot_body.self_filter_margin_m must not be negative, got {self.self_filter_margin_m!r}")
+        if self.self_filter_margin_m > MAX_SELF_FILTER_MARGIN_M:
+            raise RobotBodyError(f"robot_body.self_filter_margin_m must be {MAX_SELF_FILTER_MARGIN_M:g} at most, got {self.self_filter_margin_m!r}")
         for name, ceiling in (("max_segments", 1024), ("max_pieces_per_segment", 10000)):
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= ceiling:
@@ -209,7 +213,8 @@ def split_self_detections(objects: tuple, body: RobotBody | None, settings: Robo
     """Splits the detections into (kept, own links): the ones that are the robot itself and the ones that are not.
 
     Fail-closed on purpose: nothing is dropped unless the filter is switched on AND a body came with the request, and a detection counts as a link of the robot
-    only when its WHOLE sphere (position and radius) lies inside the capsule of ONE segment grown by ``self_filter_margin_m`` and no more; a detection
+    only when it declares a size and its WHOLE sphere (position and radius) lies inside the capsule of ONE segment grown by ``self_filter_margin_m`` and no
+    more. A detection with no radius is a point of unknown size and is never dropped: it may be the edge of a person. A detection
     that sticks out of the link, or that is merely near it, stays and is judged like any other object. The robot body itself is still compared with the
     zones, so removing its reflection from the detections never hides the arm.
     """
@@ -218,7 +223,7 @@ def split_self_detections(objects: tuple, body: RobotBody | None, settings: Robo
     kept: list = []
     own: list = []
     for obj in objects:
-        inside = any(
+        inside = obj.radius_m > 0 and any(
             _distance_to_segment(obj.position, seg.start, seg.end) + obj.radius_m <= seg.radius_m + settings.self_filter_margin_m
             for seg in body.segments
         )
