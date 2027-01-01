@@ -10,6 +10,8 @@ It is **off by default**. Switch it on in the zones file:
 
 Every value is in the file, none in the code. `maxAgeS` must be the `max_age_seconds` the bridges use; the file is rewritten every `refreshS` seconds, which has to fit three times in `maxAgeS`, and `verdictMaxAgeS` may not be above it. A value outside its range, an unknown field or a path that is not absolute is refused and the service does not start.
 
+`serve` takes the SIGTERM of `systemctl stop` as an orderly stop and writes `SAFE_STOP`. In a folder that became read-only the file cannot be removed either: the earlier word stays until it goes stale, and the service says so.
+
 ## What is written
 
 One word and a newline: `READY`, `INHIBITED`, `FAULT` or `SAFE_STOP` (the SDK safety state of the last verdict of `POST /check`).

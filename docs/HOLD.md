@@ -27,4 +27,6 @@ Answer `200`: `{"robot": "arm-3", "held": true, "seq": 1, "actuated": false}`. `
 
 `{"holds": [{"robot", "reason", "by", "seq"}], "actuate": false}`. The holds are kept in memory: a restart forgets them, which the caller sees when it asks again.
 
+While a robot is held, `GET /state` lists it under `holds`; the word of the verdict does not change, the cell state file does (for the whole cell), and with `--hold-actuate` the stop frame carries no robot, so it stops everything.
+
 Even with `--hold-actuate` the service only requests a stop; cutting power is the job of the firmware (see `CAN_ESTOP.md`). Nothing about this route has run on a real bus.

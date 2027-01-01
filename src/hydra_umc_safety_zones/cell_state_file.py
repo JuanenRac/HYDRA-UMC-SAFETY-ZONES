@@ -130,6 +130,7 @@ class CellStateWriter:
         self._write = write
         self._log = log or (lambda _message: None)
         self._lock = threading.Lock()
+        self._publish_lock = threading.Lock()  # the word is computed and written as one step
         self._verdict: str | None = None
         self._verdict_at: float | None = None
         self._written: str | None = None
@@ -175,6 +176,10 @@ class CellStateWriter:
 
     def publish(self) -> str:
         """Writes the current word. When the write fails the file is removed, so that the bridges read ``SAFE_STOP`` and not an older word."""
+        with self._publish_lock:
+            return self._publish()
+
+    def _publish(self) -> str:
         word = self.word()
         try:
             self._write(self.settings.path, word)
@@ -185,8 +190,10 @@ class CellStateWriter:
             self._written = None
             try:
                 os.unlink(self.settings.path)
-            except OSError:
+            except FileNotFoundError:
                 pass
+            except OSError as stuck:
+                self._log(f"[safety-zones] cell state: {self.settings.path} could not be removed either ({type(stuck).__name__}); it keeps the earlier word until it goes stale")
             if not self._warned:
                 self._warned = True
                 self._log(f"[safety-zones] cell state: could not write {self.settings.path} ({type(error).__name__}); the bridges read a missing or old file as SAFE_STOP")

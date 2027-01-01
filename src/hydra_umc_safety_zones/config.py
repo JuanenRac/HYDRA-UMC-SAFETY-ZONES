@@ -48,12 +48,41 @@ def _reject_constant(name: str) -> object:
     raise ValueError(f"{name} is not a valid number in a safety file")
 
 
+def _reject_repeated(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """`json.loads` keeps the last of two equal keys without a word."""
+    found: dict[str, object] = {}
+    for key, value in pairs:
+        if key in found:
+            raise ValueError(f"the key {key!r} appears twice")
+        found[key] = value
+    return found
+
+
+# The keys of the first level of a zones file. A near miss of one of them (motion_limit for motionLimit) is refused: it would leave the option off without a word.
+_ZONE_FILE_KEYS = (
+    "zones", "calibration", "geometry", "separation", "stateful", "motionLimit", "armorAlarm", "droidEstop", "faultEvents", "zoneOccupancy", "recordTrigger", "cellState",
+    "visionPresence",
+)
+# options that live inside another object and are easy to write one level too high
+_NESTED_KEYS = {"robotbody": "geometry.robot_body", "shapes": "geometry.shapes"}
+
+
+def _refuse_misspelled_keys(raw: dict) -> None:
+    known = {key.lower(): key for key in _ZONE_FILE_KEYS}
+    for key in raw:
+        plain = str(key).replace("_", "").replace("-", "").lower()
+        if key not in _ZONE_FILE_KEYS and plain in known:
+            raise ConfigError(f"unknown field {key!r}: did you mean {known[plain]!r}?")
+        if plain in _NESTED_KEYS:
+            raise ConfigError(f"unknown field {key!r}: it is written as {_NESTED_KEYS[plain]!r}")
+
+
 def strict_json_loads(raw: str | bytes) -> object:
     """`json.loads` that refuses the literals NaN, Infinity and -Infinity,
     which Python accepts by default. A NaN where a number is expected would
     silently switch a check off (every comparison with NaN is false), so the
     one place that reads safety JSON refuses them for the whole document."""
-    return json.loads(raw, parse_constant=_reject_constant)
+    return json.loads(raw, parse_constant=_reject_constant, object_pairs_hook=_reject_repeated)
 
 
 def _read_json_file(path: str | Path) -> Any:
@@ -226,6 +255,8 @@ def parse_zone_set(raw: dict) -> ZoneSet:
     (see `safety_state.py`) fail safe on missing calibration rather than
     fail to parse at all.
     """
+    if isinstance(raw, dict):
+        _refuse_misspelled_keys(raw)
     zones = parse_zones(raw)
     calibration_data = raw.get("calibration")
     calibration = parse_calibration(calibration_data) if calibration_data is not None else None
@@ -295,6 +326,9 @@ def parse_detections(raw: dict) -> tuple[DetectedObject, ...]:
         if not isinstance(entry, dict):
             raise ConfigError("each object must be an object")
         object_id = _identifier(entry.get("id"), "object id")
+        misspelled = sorted(key for key in entry if key != "radiusM" and any(word in key.lower() for word in ("radius", "radio", "diameter")))
+        if misspelled:
+            raise ConfigError(f"object {object_id!r} gives a size as {misspelled}: the only field is radiusM, and an ignored size would leave a bare point")
         if object_id in seen:
             raise ConfigError(f"object id {object_id!r} is used more than once: reports and stop requests would be ambiguous")
         seen.add(object_id)

@@ -26,6 +26,7 @@ The installed unit never uses it. Nothing here has been tried with a real tracke
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
 import sys
@@ -147,7 +148,7 @@ class Feed:
             else:
                 with _OPENER.open(self.address, timeout=TIMEOUT_S) as answer:
                     raw = answer.read(MAX_FEED_BYTES + 1)
-        except (OSError, ValueError) as exc:  # urllib errors are OSError
+        except (OSError, ValueError, http.client.HTTPException) as exc:  # urllib errors are OSError
             raise FeedError(f"the feed cannot be read ({type(exc).__name__})") from None
         return parse_feed(raw, now, self.max_age_s, self.accept_simulated)
 
@@ -232,7 +233,7 @@ class Observer:
         except urllib.error.HTTPError as exc:
             hint = " (is this the observer token of the service, and is the service stateful?)" if exc.code in (401, 404) else ""
             return f"the service refused: HTTP {exc.code}{hint}"
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, http.client.HTTPException) as exc:
             return f"the service cannot be reached ({type(exc).__name__})"
         state = str(verdict.get("state", "unknown"))
         return f"{state}: {failure}" if failure else state

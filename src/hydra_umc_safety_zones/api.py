@@ -149,7 +149,8 @@ class Handler(HostGuardMixin, HealthRouteMixin, MetricsHandlerMixin, BaseHTTPReq
                 # No verdict yet: a consumer must read this as "not confirmed safe", never as READY.
                 _write_json(self, 404, {"error": "no safety verdict has been reached yet"})
             else:
-                _write_json(self, 200, verdict)
+                held = self.server.holds.listing() if self.server.holds is not None else []
+                _write_json(self, 200, {**verdict, "holds": held} if held else verdict)
         elif path == "/armor-alarm" and self.server.armor_gate is not None:
             if not self._authorized():
                 self._write_unauthorized()
@@ -421,6 +422,7 @@ class Handler(HostGuardMixin, HealthRouteMixin, MetricsHandlerMixin, BaseHTTPReq
 
     def _handle_check(self, body: dict) -> None:
         monitor = self.server.monitor
+        order = self.server.next_order()
         try:
             if self.server.zone_set is not None:
                 # Authoritative mode: the zones and calibration are the
@@ -558,12 +560,14 @@ class Handler(HostGuardMixin, HealthRouteMixin, MetricsHandlerMixin, BaseHTTPReq
         if self.server.config_sha256:
             # which configuration this verdict was reached with
             response["configSha256"] = self.server.config_sha256
+        # where a stop request of this verdict goes: "none" means it is only recorded, nothing is sent
+        response["estopTransport"] = "can" if self.server.estop_requester is not None else "none"
 
         if armor_stop or droid_stop:
             self.server.request_gate_stops(response, armor, droid)
 
         if armor_stop or droid_stop or evaluation.state in (SafetyState.INHIBITED, SafetyState.READY):
-            self.server.log_decision(response)
+            self.server.log_decision(response, order)
             _write_json(self, 200, response)
             return
 
@@ -575,7 +579,7 @@ class Handler(HostGuardMixin, HealthRouteMixin, MetricsHandlerMixin, BaseHTTPReq
         response["breaches"] = [asdict(b) for b in breaches]
 
         if evaluation.state is SafetyState.WARNING:
-            self.server.log_decision(response)
+            self.server.log_decision(response, order)
             _write_json(self, 200, response)
             return
 
@@ -587,7 +591,7 @@ class Handler(HostGuardMixin, HealthRouteMixin, MetricsHandlerMixin, BaseHTTPReq
             requests = ()
             response["estopTransportError"] = f"{type(exc).__name__}: {exc}"
         response["estopRequests"] = [asdict(r) for r in requests]
-        self.server.log_decision(response)
+        self.server.log_decision(response, order)
         _write_json(self, 200, response)
 
 
@@ -604,6 +608,9 @@ class Handler(HostGuardMixin, HealthRouteMixin, MetricsHandlerMixin, BaseHTTPReq
             return f"calibration.max_age_days {calibration.max_age_days} exceeds the {cap_days} this server accepts"
         return None
 
+
+# How restrictive each state is, to order the verdicts of crossed checks.
+_STATE_RANK = {"READY": 0, "INHIBITED": 1, "FAULT": 2, "SAFE_STOP": 3}
 
 # The most breaches GET /state lists (the count is always given), so the answer stays small when many objects are inside.
 _STATE_BREACHES_MAX = 20
@@ -666,6 +673,12 @@ class SafetyZonesServer(ThreadingHTTPServer):
         self._last_verdict_at: float | None = None
         self.gate_stop_error: str | None = None
         self._verdict_lock = threading.Lock()
+        # the order in which checks arrived, and the newest one applied: a check that ends late must not replace a more restrictive newer verdict
+        self._order_lock = threading.Lock()
+        self._next_order = 0
+        self._applied_order = 0
+        self._applied_rank = 0
+        self._apply_lock = threading.RLock()
         # Off unless a key was given: then every verdict carries a signature (see signing.py).
         self.signer = signer
         self.estop_requester = estop_requester
@@ -729,7 +742,13 @@ class SafetyZonesServer(ThreadingHTTPServer):
             if expired is not None:
                 response = {**expired, "breaches": [], "estopRequests": []}
                 self._sign(response)
-                self._remember_verdict(response)
+                with self._apply_lock:
+                    self._remember_verdict(response)
+                    # the expiry is news for the broker and for the file the bridges read, not only for GET /state
+                    if self.fault_emitter is not None:
+                        self.fault_emitter.observe(response)
+                    if self.cell_state_writer is not None:
+                        self.cell_state_writer.observe(response)
 
     def start_watcher(self, interval_s: float = 0.25) -> None:
         """Starts the thread of watch_once(): needed in stateful mode and when a gate requests its stop on the bus."""
@@ -819,20 +838,37 @@ class SafetyZonesServer(ThreadingHTTPServer):
             self._last_verdict = record
             self._last_verdict_at = self.clock()
 
-    def log_decision(self, response: dict) -> None:
+    def next_order(self) -> int:
+        with self._order_lock:
+            self._next_order += 1
+            return self._next_order
+
+    def _is_current(self, response: dict, order: int) -> bool:
+        """False for a check that arrived before the one already applied and says something less restrictive. Called with the apply lock held."""
+        sdk = response.get("sdkSafetyState")
+        rank = _STATE_RANK.get(sdk.get("state") if isinstance(sdk, dict) else None, _STATE_RANK["INHIBITED"])
+        if order < self._applied_order and rank <= self._applied_rank:
+            return False
+        self._applied_order = max(order, self._applied_order)
+        self._applied_rank = rank
+        return True
+
+    def log_decision(self, response: dict, order: int | None = None) -> None:
         """Remember the verdict for GET /state and, when a destination is set, append one JSON line (state, reason, configuration hash, counts); never raises."""
         self._sign(response)
-        self._remember_verdict(response)
-        if self.fault_emitter is not None:
-            self.fault_emitter.observe(response)
-        if self.occupancy_emitter is not None:
-            self.occupancy_emitter.observe(response)
-        if self.record_trigger is not None:
-            self.record_trigger.observe(response)
-        if self.cell_state_writer is not None:
-            self.cell_state_writer.observe(response)
-        if self.monitor is not None:
-            self.monitor.record_verdict(response, self.clock())
+        with self._apply_lock:
+            if self._is_current(response, self.next_order() if order is None else order):
+                self._remember_verdict(response)
+                if self.fault_emitter is not None:
+                    self.fault_emitter.observe(response)
+                if self.occupancy_emitter is not None:
+                    self.occupancy_emitter.observe(response)
+                if self.record_trigger is not None:
+                    self.record_trigger.observe(response)
+                if self.cell_state_writer is not None:
+                    self.cell_state_writer.observe(response)
+                if self.monitor is not None:
+                    self.monitor.record_verdict(response, self.clock())
         if self._decision_log is None:
             return
         line = json.dumps(

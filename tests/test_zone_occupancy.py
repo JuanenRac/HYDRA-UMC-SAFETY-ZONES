@@ -144,7 +144,7 @@ def test_the_mqtt_side_publishes_with_a_fake_client() -> None:
     publisher.start()
     ZoneOccupancyEmitter(ON, publisher.publish, Clock()).observe(verdict("a"))
     topic, payload, qos, retain = client.published[0]
-    assert topic == DEFAULT_TOPIC and json.loads(payload)["occupied"] == ["a"] and retain is False and qos == 1
+    assert topic == DEFAULT_TOPIC and json.loads(payload)["occupied"] == ["a"] and retain is False and qos == 0
 
 
 def _zones() -> dict:

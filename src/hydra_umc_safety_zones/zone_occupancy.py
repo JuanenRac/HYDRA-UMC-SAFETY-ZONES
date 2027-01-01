@@ -33,7 +33,7 @@ DEFAULT_TOPIC = "hydra/safety/zones/occupied"
 _TOPIC = re.compile(r"[A-Za-z0-9._\-]+(/[A-Za-z0-9._\-]+)*")
 _ZONE = re.compile(r"[A-Za-z0-9_.:\-]{1,64}")
 _FIELDS = {"enabled", "topic", "refreshS", "broker"}
-MAX_ZONES = 500
+MAX_ZONES = 256  # the limit of the contract of the SDK
 CLIENT_ID = "hydra-umc-safety-zones-occupancy"
 
 
@@ -76,6 +76,15 @@ def parse_zone_occupancy_settings(data: object) -> ZoneOccupancySettings:
     if not (isinstance(broker_data, dict) and "clientId" in broker_data):
         broker = replace(broker, client_id=CLIENT_ID)
     return ZoneOccupancySettings(enabled=data.get("enabled", False), topic=topic, refresh_s=float(refresh), broker=broker)
+
+
+def check_zone_ids(zone_ids: tuple[str, ...]) -> None:
+    """Refuses, at start, zones that could never be published: the reader would keep "free" for a zone with somebody in it."""
+    if len(zone_ids) > MAX_ZONES:
+        raise ZoneOccupancyConfigError(f"zoneOccupancy publishes at most {MAX_ZONES} zones, the file has {len(zone_ids)}")
+    bad = [zone for zone in zone_ids if not _ZONE.fullmatch(zone)]
+    if bad:
+        raise ZoneOccupancyConfigError(f"zoneOccupancy cannot publish the zone id(s) {bad[:5]}: use 1 to 64 letters, digits, '_', '.', ':' or '-'")
 
 
 def occupied_zones(response: dict) -> list[str] | None:
@@ -156,4 +165,4 @@ class ZoneOccupancyEmitter:
 
 def build_publisher(settings: ZoneOccupancySettings, client: Any = None) -> MqttFaultPublisher:
     """The MQTT publisher of the service for these settings (the connection code of the fault events is shared)."""
-    return MqttFaultPublisher(FaultEventSettings(enabled=True, broker=settings.broker), client)
+    return MqttFaultPublisher(FaultEventSettings(enabled=True, broker=settings.broker), client, qos=0)

@@ -22,12 +22,12 @@ One fault, `code` `safety_state`, `source` `safety-zones` (both configurable), o
 | `FAULT` (the observer itself failed) | `raised` | `error` |
 | `SAFE_STOP` | `raised` | `critical` |
 
-The `text` is the reason of the verdict (240 characters at most). A change from one raised state to another updates the same fault. The first verdict being `READY` publishes nothing (there is nothing to clear).
+The `text` is the reason of the verdict (240 characters at most). A change from one raised state to another updates the same fault. The first verdict of a run is always published, so a `READY` clears a fault that an earlier run left on the broker. The broker also holds a last will that raises the fault when the link is lost, and a clean stop publishes it too.
 
 ## Rules
 
 - Only a **change** is published, and not more often than `minIntervalS`; a state that flaps does not flood the broker, and the newest state goes out with the first verdict after the interval.
 - The message is retained by default (`retain`), so a server that starts later reads the present state at once. Quality of service 1.
 - It only observes: it never changes a verdict, never blocks `POST /check` and never raises into the service. A publish that fails is counted, announced once on standard error and tried again with the next verdict.
-- It reads nothing from the broker. The events are published when `POST /check` produces a verdict; the expiry of a stateful verdict (which is pushed on `GET /events`) is not a verdict of `POST /check` and does not publish one.
+- It reads nothing from the broker. The events are published when `POST /check` produces a verdict; the expiry of a stateful verdict is published too. With the broker down at most 20 messages wait.
 - Not tried with a real broker or a real server.

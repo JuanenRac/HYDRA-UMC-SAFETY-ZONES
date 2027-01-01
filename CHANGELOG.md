@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **A late or crossed check no longer replaces a stop:** a `READY` of an earlier `/check` that ends after a newer stop is not applied, and the word of the cell state file is computed and written as one step.
+- **Stopping and expiring reach the bridges:** SIGTERM closes the service in order (`SAFE_STOP`, heartbeat first), and the expiry of a stateful verdict is written to the cell state file and published.
+- **Fault events:** the first verdict of a run is published (a `READY` clears what an earlier run left), a lost `cleared` is sent again, there is a last will, and at most 20 messages wait while the broker is down (zone occupancy goes with quality of service 0).
+- **Droid bridge:** a lost broker reads as `unknown`, and a bridge that comes back without a new state no longer holds for ever. A silence of the house alarm restarts the wait.
+- **Inputs:** a size of a detection under another name (`radius`, `radius_m`, `diameter`), a misspelled option of the zones file and a repeated key are refused; zone ids that the occupancy could not publish stop the start (at most 256 zones).
+- A signature with letters outside ASCII, a key file with a byte order mark or in UTF-16, an HTTP answer that is not HTTP, a bad `SAFETY_ZONES_STATE_MAX_AGE_S` and a robot name with a final line break are handled.
+- The `serve` example of the README files starts, and the texts that still said there was no CAN transport, self filter or firmware stop are corrected.
+
+### Added
+
+- `/check` answers `estopTransport` (`can` or `none`), `GET /state` lists the holds in force, and `serve` warns when `total_stop_time_s` is below the blind time of the chain (3.3 s).
+- The documents say what is stopped and what is only refused, that a warning zone stops too and that the service is ready again by itself.
+
 ## [0.3.1] - Self filter, safe CAN heartbeat and service fixes
 
 ### Fixed

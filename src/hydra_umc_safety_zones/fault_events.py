@@ -11,7 +11,7 @@ adapters show them to the plant. Somebody has to publish them: this service know
 - One fault, ``code`` = ``safety_state``, ``source`` = ``safety-zones`` (both configurable). ``READY`` is ``cleared``; ``INHIBITED`` is ``raised`` with
   severity ``warning``; ``FAULT`` (the observer itself failed) is ``raised`` with severity ``error``; ``SAFE_STOP`` is ``raised`` with severity
   ``critical``. A change between two raised states updates the same fault. The text is the reason of the verdict, cut short.
-- Only a CHANGE of the state is published, and not more often than ``minIntervalS``: a state that flaps does not flood the broker (the newest state is
+- The first verdict of a run is always published (READY clears a fault that an earlier run left on the broker); after it only a CHANGE of the state is, and not more often than ``minIntervalS``: a state that flaps does not flood the broker (the newest state is
   sent as soon as the interval has passed and the next verdict arrives, so the broker never keeps an old one for long). The message is retained by default,
   so a server that starts later reads the present state at once.
 - It only observes. It never changes a verdict, never blocks a request (a broker that does not answer costs nothing) and never raises into the service; a
@@ -39,6 +39,7 @@ _NAME = re.compile(r"[A-Za-z0-9._\-]{1,64}")
 _FIELDS = {"enabled", "topic", "source", "code", "robotId", "retain", "minIntervalS", "broker"}
 _BROKER_FIELDS = {"host", "port", "usernameFile", "passwordFile", "tls", "caFile", "internal", "clientId"}
 TEXT_MAX = 240
+MAX_QUEUED = 20
 
 
 class FaultEventsConfigError(ValueError):
@@ -166,12 +167,9 @@ class FaultEventEmitter:
             with self._lock:
                 if state == self._published:
                     return
-                if self._published is None and state == "READY":
-                    # the first verdict being READY says nothing was ever wrong: no event to clear
-                    self._published, self._last_at = state, now
-                    return
                 if self._last_at is not None and now - self._last_at < self.settings.min_interval_s:
                     return  # the newest state goes out with the first verdict after the interval
+                previous = (self._published, self._last_at)
                 self._published, self._last_at = state, now
             payload = json.dumps(build_fault_event(self.settings, state, response.get("reason")), sort_keys=True).encode("utf-8")
             try:
@@ -180,7 +178,7 @@ class FaultEventEmitter:
             except Exception as error:  # noqa: BLE001 - publishing is best effort and must not touch the verdict
                 self.failed += 1
                 with self._lock:
-                    self._published = None  # try again with the next verdict
+                    self._published, self._last_at = previous  # what the broker really has: try again with the next verdict
                     first = not self._warned
                     self._warned = True
                 if first:
@@ -201,10 +199,12 @@ def _read_secret(path: str, what: str) -> str:
 class MqttFaultPublisher:
     """Connects to the broker and publishes. ``client`` is a paho-like object (a test hands in a fake, so no broker is needed)."""
 
-    def __init__(self, settings: FaultEventSettings, client: Any = None) -> None:
+    def __init__(self, settings: FaultEventSettings, client: Any = None, *, qos: int = 1, will: tuple[str, bytes, bool] | None = None) -> None:
         self.settings = settings
         self.client = client
         self.connected = False
+        self.qos = qos
+        self.will = will  # sent by the broker if the link is lost, and by stop() on a clean stop
 
     def start(self) -> None:
         broker = self.settings.broker
@@ -222,12 +222,18 @@ class MqttFaultPublisher:
             client.tls_set(ca_certs=broker.ca_file or None)
         client.on_connect = self._on_connect
         client.on_disconnect = self._on_disconnect
+        if self.will is not None and hasattr(client, "will_set"):
+            client.will_set(self.will[0], self.will[1], qos=self.qos, retain=self.will[2])
+        if hasattr(client, "max_queued_messages_set"):
+            client.max_queued_messages_set(MAX_QUEUED)  # a broker that is down must not fill the memory of the safety service
         client.reconnect_delay_set(min_delay=1, max_delay=30)
         client.connect_async(broker.host, broker.port, keepalive=30) if hasattr(client, "connect_async") else client.connect(broker.host, broker.port, 30)
         client.loop_start()
 
     def stop(self) -> None:
         if self.client is not None:
+            if self.will is not None and self.connected:
+                self.client.publish(self.will[0], self.will[1], qos=self.qos, retain=self.will[2])
             self.client.loop_stop()
             self.client.disconnect()
         self.connected = False
@@ -235,7 +241,7 @@ class MqttFaultPublisher:
     def publish(self, topic: str, payload: bytes, retain: bool) -> None:
         if self.client is None:
             raise RuntimeError("the publisher is not started")
-        self.client.publish(topic, payload, qos=1, retain=retain)
+        self.client.publish(topic, payload, qos=self.qos, retain=retain)
 
     def _on_connect(self, client: Any, userdata: Any, flags: Any, reason_code: Any, properties: Any = None) -> None:
         failure = getattr(reason_code, "is_failure", None)

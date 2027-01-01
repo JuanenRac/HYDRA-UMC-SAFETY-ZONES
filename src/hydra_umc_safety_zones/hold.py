@@ -46,7 +46,7 @@ class Hold:
 def parse_hold_request(body: dict) -> tuple[str, str, bool]:
     """(robot, reason, release) of a body, or HoldError."""
     robot = body.get("robot")
-    if not isinstance(robot, str) or not _ROBOT.match(robot):
+    if not isinstance(robot, str) or not _ROBOT.fullmatch(robot):
         raise HoldError('"robot" must be a robot id of letters, digits and . _ : - (at most 64 characters)')
     release = body.get("release", False)
     if not isinstance(release, bool):
