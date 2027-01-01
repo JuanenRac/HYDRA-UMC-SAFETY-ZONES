@@ -12,6 +12,10 @@ S = K * T + C
 
 The formula is **indicative**. This service is not a certified safety function and the verdict it reaches is not a certification: the standard's own method (heights, orientation of the detector, the rest of the clauses) and a measured stopping time of the real machine are the job of the installation's risk assessment.
 
+## The blind time of the chain
+
+With the factory values a camera that freezes is noticed after up to about 3.3 s: 1 s of age of the last look, 0.3 s of period of the observer, 1 s of age of the verdict in the SPI bridge and 1 s of heartbeat. At 1.6 m/s that is more than 5 m. Include it in `total_stop_time_s` together with the stopping time of the machine; `serve` warns when the figure is below 3.3 s. The sum comes from the configured values, not from a measurement.
+
 ## No default value
 
 `K`, `T` and `C` are configuration, per zone or for the whole machine, and **there is no built-in value**. A zone is evaluated only when all three are given. Otherwise it is **not evaluated**, with the empty figures named in the reason; nothing is computed with an invented figure. An empty figure is written `null` (or left out); a figure that is present but wrong (negative, not finite, not a number, all three zero) refuses the whole file.

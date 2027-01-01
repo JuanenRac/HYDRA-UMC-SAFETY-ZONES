@@ -53,9 +53,11 @@ class SigningError(ValueError):
 def load_key_file(path: str | Path) -> bytes:
     """The key in a file (its text, trimmed). It is never printed."""
     try:
-        text = Path(path).read_text(encoding="utf-8").strip()
+        text = Path(path).read_text(encoding="utf-8-sig").strip()  # a byte order mark is not part of the key
     except OSError as exc:
         raise SigningError(f"the key file cannot be read: {exc.strerror or type(exc).__name__}") from exc
+    except UnicodeDecodeError:
+        raise SigningError("the key file cannot be read: it is not UTF-8 text") from None
     if len(text) < MIN_KEY_CHARS:
         raise SigningError(f"the key file must hold at least {MIN_KEY_CHARS} characters")
     return text.encode("utf-8")
@@ -220,7 +222,7 @@ def verify(
     if expected_alg is not None and alg != expected_alg:
         return Verification(False, f"the verdict is signed with {alg}, this consumer accepts {expected_alg}")
     counter, sig, kid = signature.get("counter"), signature.get("sig"), signature.get("key_id")
-    if not isinstance(counter, int) or isinstance(counter, bool) or counter < 1 or not isinstance(sig, str) or not isinstance(kid, str):
+    if not isinstance(counter, int) or isinstance(counter, bool) or counter < 1 or not isinstance(sig, str) or not sig.isascii() or not isinstance(kid, str):
         return Verification(False, "the signature is malformed")
     if key_id is not None and kid != key_id:
         return Verification(False, "the signature was made with another key id")

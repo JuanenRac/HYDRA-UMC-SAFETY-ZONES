@@ -41,7 +41,7 @@ The messages of the bridge are not signed, so a broker that is not on this machi
 
 - **Cut or lost link -> INHIBITED.** A verdict that would be READY becomes INHIBITED, with the reason, and the answer carries `droidEstop` (state, reason, age). A DANGER stays
   DANGER. `GET /droid-estop` (same token as `GET /state`) shows the state and the last audit lines for Studio and the apps.
-- **No news is not "no cut".** A bridge never heard from, offline, or (with `maxAgeS`) silent is `unknown` and, by default, inhibits.
+- **No news is not "no cut".** A bridge never heard from, offline, or (with `maxAgeS`) silent is `unknown` and, by default, inhibits. Losing the link to the broker also reads as `unknown` until the bridge is heard again.
 - **Lifting.** Only when the bridge itself says the session has no cut reason and no lost link, and `hysteresisS` seconds pass with nothing else; a corrupt message, a new cut or
   an `offline` restarts the wait. A session that was never started (`session_ready: false` with no reason) is not a cut.
 - **The machines that run.** A verdict that is INHIBITED only because of a cut droid carries `droidInhibitOnly`, and the safe heartbeat on CAN keeps going: it stops new starts,

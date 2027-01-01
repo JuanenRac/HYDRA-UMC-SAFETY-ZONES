@@ -151,7 +151,7 @@ def test_an_offline_bridge_is_unknown_and_an_online_one_goes_on() -> None:
     g.ingest(AVAILABILITY, b"offline", 1.0)
     assert g.status(1.0).state == "unknown" and g.status(1.0).inhibits
     g.ingest(AVAILABILITY, "online", 2.0)
-    assert g.status(2.0).state == "holding" or g.status(2.0).state == "clear"
+    assert g.status(2.0).state == "clear"  # no hysteresis here
     g.ingest(AVAILABILITY, b"maybe", 3.0)
     assert g.status(3.0).state == "cut" and "neither" in g.status(3.0).reason
     g.ingest(STATE, state(), 4.0)

@@ -53,7 +53,7 @@ class ToolArm:
 def parse_tool_arm_report(body: dict) -> tuple[str, int, bool]:
     """(robot, tool_id, armed) of a body, or ToolArmError."""
     robot = body.get("robot")
-    if not isinstance(robot, str) or not _ROBOT.match(robot):
+    if not isinstance(robot, str) or not _ROBOT.fullmatch(robot):
         raise ToolArmError('"robot" must be a robot id of letters, digits and . _ : - (at most 64 characters)')
     tool_id = body.get("toolId")
     if isinstance(tool_id, bool) or not isinstance(tool_id, int) or not 0 <= tool_id <= TOOL_ID_MAX:

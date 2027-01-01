@@ -3,11 +3,8 @@
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 # GPL-3.0-or-later - see LICENSE
 # =============================================================================
-# Loopback-only, same as every other internal-only API on this CM5 - this
-# real check/E-STOP-request logic never asserts an E-STOP itself
-# (NullEStopRequester, same as the CLI), it only ever requests one for a
-# real transport to actually assert, but it still has no authentication
-# of its own, so it stays unreachable from the wider LAN.
+# Loopback-only. Without --can-estop-config a stop request is only recorded; with it the request goes out on the CAN bus.
+# This service never asserts an E-STOP itself. A token (below) can be required; by default the port is for this machine only.
 [Unit]
 Description=HYDRA-UMC-SAFETY-ZONES real intrusion-detection/E-STOP-request API
 After=network-online.target

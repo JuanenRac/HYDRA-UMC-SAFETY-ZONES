@@ -192,6 +192,16 @@ class DroidEstopGate:
             else:
                 self._audit("ignored", f"topic {topic!r} is not a topic of the droid bridge")
 
+    def broker_lost(self) -> None:
+        """The link to the broker is gone: what was heard says nothing about now. The next message of the bridge (retained ones on reconnecting) restores it."""
+        if not self.settings.enabled:
+            return
+        with self._lock:
+            if self._received_at is not None and not self._offline:
+                self._offline = True
+                self._clear_since = None
+                self._audit("broker-lost", "the link to the broker was lost")
+
     def _ingest_availability(self, payload: bytes | str | None, mono_now: float) -> None:
         text = payload.decode("utf-8", "replace") if isinstance(payload, (bytes, bytearray)) else (payload or "")
         text = text.strip().lower()
@@ -201,6 +211,8 @@ class DroidEstopGate:
             self._received_at = mono_now
             self._audit("offline", "the droid bridge says it is offline")
         elif text == "online":
+            if self._offline and self._clear_since is None and not (self._cut_reason or self._link_lost or self._fault):
+                self._clear_since = mono_now  # the bridge publishes its state on change only: the wait starts when it is back
             self._offline = False
             self._received_at = mono_now
         else:

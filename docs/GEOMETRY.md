@@ -95,7 +95,7 @@ box around it. An oriented box therefore exports more than it is.
   if whoever writes the file placed it there, so a capsule zone on a moving link
   is a fixed zone. To follow the robot, send its body with each request instead
   (`docs/ROBOT_BODY.md`).
-- It does not mask a robot's own body out of the detections (self-occlusion).
+- The robot's own body is left out of the detections only with `geometry.self_filter` (`docs/ROBOT_BODY.md`).
 - Overestimation is of the **zone**, not of the **person**: the size of an
   object still comes from its `radiusM` and the detector.
 - The vertical cylinder cannot be tilted; an oriented box can approximate a

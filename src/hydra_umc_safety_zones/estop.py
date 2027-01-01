@@ -15,9 +15,9 @@ repository by design, not by omission.
 
 `NullEStopRequester` is the only requester implementation here: it just
 records what would have been sent. That is honest for this stage - there
-is no real CAN bus code in this repository yet, and pretending otherwise
-would blur exactly the boundary this module exists to keep sharp. A real
-`CanEStopRequester` (python-can) is future work, and it should only ever
+is no transport unless a CAN configuration is given, and pretending otherwise
+would blur exactly the boundary this module exists to keep sharp. The CAN
+requesters (`can_estop.py`, `hydra_estop.py`) only ever
 be *additive* here: something that implements the
 same `EStopRequester` protocol, never a change to how `request_estop_for`
 decides when a stop is warranted.

@@ -59,11 +59,12 @@ def test_the_document_is_a_fault_event_the_server_accepts() -> None:
     assert cleared["state"] == "cleared" and "robot_id" not in cleared
 
 
-def test_only_a_change_is_published_and_the_first_ready_says_nothing() -> None:
+def test_the_first_verdict_is_published_and_after_it_only_a_change() -> None:
     sink = Sink()
     emitter = FaultEventEmitter(ON, sink, Clock())
     emitter.observe(verdict("READY"))
-    assert sink.sent == []
+    assert [m["state"] for _t, m, _r in sink.sent] == ["cleared"]
+    sink.sent.clear()
     emitter.observe(verdict("INHIBITED"))
     emitter.observe(verdict("INHIBITED", "another reason"))
     emitter.observe(verdict("SAFE_STOP"))

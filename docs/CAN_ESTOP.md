@@ -75,8 +75,21 @@ Both have 8 data bytes.
   state is still `SAFE_STOP`.
 * The service refuses to start if the configuration is wrong or the bus cannot be opened.
 
-The board must (1) stop on a valid stop frame, (2) stop when no valid heartbeat arrives within a few periods, and (3) ignore a frame whose check byte or version is wrong. None of this
-exists in the firmware yet.
+The board must (1) stop on a valid stop frame, (2) stop when no valid heartbeat arrives within a few periods, and (3) ignore a frame whose check byte or version is wrong. The firmware of HYDRA-UMC has its side of the
+stop; none of it has been tried with this service on a real bus.
+
+## What is stopped and what is only refused
+
+| Route | With a person in a danger zone |
+|---|---|
+| Safe heartbeat (CAN, or the SPI bridge of HYDRA-UMC) | the heartbeat ends and the brain of HYDRA-UMC stops and latches |
+| Stop frame (`--can-estop-config`) | sent on the bus |
+| Without `--can-estop-config` | the request is only recorded; `/check` answers `"estopTransport": "none"` |
+| CNC, laser and printer bridges (cell state file) | a job is not started or resumed; a running job is not stopped by this file |
+
+A warning zone gives `INHIBITED`: the safe heartbeat ends as well, so the brain stops. No speed reduction exists: draw warning zones with that in mind.
+
+After the zone is empty the verdict is `READY` again with no delay and no acknowledgement. The latched stop that a person has to release is the one of the HYDRA-UMC brain; the AMR bridge and the permissions read from the cell file open again by themselves.
 
 ## Who the heartbeat believes
 

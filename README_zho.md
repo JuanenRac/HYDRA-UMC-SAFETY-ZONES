@@ -18,7 +18,7 @@ GPL-3.0-or-later - see LICENSE
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-blue.svg" alt="GPL 3.0 or later">
   <img src="https://img.shields.io/badge/Safety-ISO%2013849--1%20aspirational-red.svg" alt="Safety">
   <img src="https://img.shields.io/badge/Stage-Functional%20v0-yellow.svg" alt="Stage">
-  <img src="https://img.shields.io/badge/Tests-1636%20passing-2ea44f.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-1660%20passing-2ea44f.svg" alt="Tests">
   <img src="https://img.shields.io/badge/Version-0.3.1-0f6cbd.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-functional-0F6CBD.svg" alt="Maturity">
 </p>
@@ -35,7 +35,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | 版本 | `0.3.1` |
 | 成熟度 | 可用 |
-| 测试 | 1636 (`python -m pytest -q tests`) |
+| 测试 | 1660 (`python -m pytest -q tests`) |
 | 技术栈 | Python / 3D vision / Hailo-8 |
 | 目标 | HYDRA-UMC 工作单元的 Raspberry Pi CM5 |
 | 真实硬件 | 仅模拟：使用模拟器、替身或仿真测试；此版本没有在真实硬件上运行的记录 |
@@ -51,7 +51,7 @@ GPL-3.0-or-later - see LICENSE
 | 领域 | 状态 | 在这里的含义 |
 |---|---|---|
 | 软件 | 🟡 | 主要用途可用；本 README 中的诚实性检查列出了仍然缺少的内容 |
-| 测试 | 🟢 | 1636 项自动测试，每次变更都会运行 |
+| 测试 | 🟢 | 1660 项自动测试，每次变更都会运行 |
 | 真实硬件 | 🟠 | 仅模拟：使用模拟器、替身或仿真测试；此版本没有在真实硬件上运行的记录 |
 | 接口与协议 | 🟡 | 提供的路由或消息已有文档，并用客户端测试过；尚未被所有客户端使用 |
 | 集成 | 🟠 | 其消息和路由已对照 SDK 的共享契约检查；尚未与真实设备一起运行 |
@@ -249,7 +249,7 @@ HTTP 服务通过选项配置；其中两项也可以来自环境变量。
 
 ## 🧪 测试
 
-运行 `python -m pytest -q tests` 会执行 1636 个自动测试。 不需要硬件，也不需要这台机器以外的任何东西。
+运行 `python -m pytest -q tests` 会执行 1660 个自动测试。 不需要硬件，也不需要这台机器以外的任何东西。
 
 CI 运行 `HYDRA_UMC_CI=1 python tools/ci_validate.py`，检查清单、文档、八个 README 和图片。
 
@@ -272,7 +272,7 @@ CI 运行 `HYDRA_UMC_CI=1 python tools/ci_validate.py`，检查清单、文档�
 2. **虚拟环境** —— 若 `.venv/` 不存在则创建；否则复用。
 3. **可编辑安装（含 dev 附加依赖）** —— `pip install -e ".[dev]"`，使 `src/` 下的修改立即生效，安装 `pytest`，并注册 `hydra-umc-safety-zones` 控制台入口点。
 4. **编译检查** —— `python -m compileall -q src` 对 `src/` 下每个文件进行字节码编译，在整个生态系统范围内捕获语法错误。
-5. **真实测试套件** —— `pytest tests/` 运行全部 1636 个测试。
+5. **真实测试套件** —— `pytest tests/` 运行全部 1660 个测试。
 
 `set -euo pipefail` 会在第一个失败步骤处停止脚本；如果是通过双击而非从已
 打开的终端运行的，窗口会保持打开（`Press Enter to close...`）。
@@ -366,9 +366,9 @@ run.bat check --zones zones.json --detections detections.json --observation obse
 同样的 `check` 逻辑也可以通过 HTTP 访问,供非 CLI 调用方使用——`zones`/`detections`/`observation` 通过 JSON 请求体传递,而不是文件路径:
 
 ```bash
-./run.sh serve --addr 127.0.0.1 --port 8108
+./run.sh serve --addr 127.0.0.1 --port 8108 --zones-file docs/zones.separation.example.json
 # 在另一个终端:
-curl -s -X POST http://127.0.0.1:8108/check -d '{"zones": {...}, "detections": {...}, "observation": {...}}'
+curl -s -X POST http://127.0.0.1:8108/check -d '{"detections": {...}, "observation": {...}}'
 ```
 
 完整的命令、参数和退出码参考(包含从真实运行中采集的每个真实状态 `READY`/`WARNING`/`DANGER`/`INHIBITED`)请见 [`docs/CLI_REFERENCE.md`](docs/CLI_REFERENCE.md)。
@@ -450,17 +450,13 @@ HYDRA-UMC-SAFETY-ZONES/
 （`geometry.py`/`zones.py`/`breach.py`）、在任何越界逻辑之前就安全故障切换
 到 `INHIBITED` 的真实校准新鲜度强制检查（`calibration.py`/`safety_state.py`）、
 一个在设计上就恪守检测与执行边界的真实 E-STOP*请求*流水线（`estop.py`）、
-一个基于区域/检测 JSON 文件的真实 `check` CLI 子命令，以及 1636 个通过的
+一个基于区域/检测 JSON 文件的真实 `check` CLI 子命令，以及 1660 个通过的
 测试——完整的真实构建/运行输出见 [`CHANGELOG.md`](CHANGELOG.md)。
 
 **仍待完成的内容（顺序不分先后，无既定时间表）：**
 
 * 基于 Hailo-8 空间分割的真实 3D 占用地图，用于真正产生 `check` 目前作为
   JSON 输入所期望的检测对象位置。
-* 机器人自身结构的动态自遮挡屏蔽。
-* 面向 [HYDRA-UMC](https://github.com/JuanenRac/HYDRA-UMC) 的、实现
-  `EStopRequester` 的真实 CAN 传输——`estop.py` 已经定义了真实实现需要满足
-  的接口。
 * 任何真正的安全认证工作（上方 ISO 13849-1 徽章表达的是目标，而非已完成的认证）。
 
 ## 🌍 语言

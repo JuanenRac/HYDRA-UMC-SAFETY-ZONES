@@ -77,6 +77,9 @@ class ArmorAlarmSubscriber:
 
     def _on_disconnect(self, client: Any, userdata: Any, *args: Any) -> None:
         self.connected = False
+        lost = getattr(self.gate, "broker_lost", None)
+        if lost is not None:
+            lost()  # a reading that counts no silence (the droid bridge) must be told that it can no longer hear anything
 
     def _on_message(self, client: Any, userdata: Any, message: Any) -> None:
         self.gate.ingest(message.topic, message.payload, self.clock(), retained=bool(getattr(message, "retain", False)))

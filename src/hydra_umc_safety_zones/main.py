@@ -18,6 +18,8 @@ means here, and their module docstrings for what is still out of scope
 from __future__ import annotations
 
 import argparse
+import signal
+import threading
 import dataclasses
 import hashlib
 import json
@@ -75,8 +77,8 @@ from hydra_umc_safety_zones.droid_estop import DroidEstopConfigError, DroidEstop
 from hydra_umc_safety_zones.motion_limit import MotionLimitConfigError, MotionLimitSettings, parse_motion_limit_settings
 from hydra_umc_safety_zones.cell_state_file import CellStateFileConfigError, CellStateFileSettings, CellStateWriter, parse_cell_state_file_settings
 from hydra_umc_safety_zones.record_trigger import RecordTriggerClient, RecordTriggerConfigError, build_client as build_record_trigger, parse_record_trigger_settings
-from hydra_umc_safety_zones.zone_occupancy import ZoneOccupancyConfigError, ZoneOccupancyEmitter, build_publisher as build_occupancy_publisher, parse_zone_occupancy_settings
-from hydra_umc_safety_zones.fault_events import FaultEventEmitter, FaultEventsConfigError, MqttFaultPublisher, parse_fault_event_settings
+from hydra_umc_safety_zones.zone_occupancy import ZoneOccupancyConfigError, ZoneOccupancyEmitter, build_publisher as build_occupancy_publisher, parse_zone_occupancy_settings, check_zone_ids
+from hydra_umc_safety_zones.fault_events import FaultEventEmitter, FaultEventsConfigError, MqttFaultPublisher, parse_fault_event_settings, build_fault_event
 from .finite import is_finite
 
 PROJECT_NAME = "HYDRA-UMC-SAFETY-ZONES"
@@ -289,7 +291,8 @@ def _start_fault_events(zones_file: str) -> tuple[FaultEventEmitter, MqttFaultPu
     settings = parse_fault_event_settings(raw.get("faultEvents") if isinstance(raw, dict) else None)
     if not settings.enabled:
         return None
-    publisher = MqttFaultPublisher(settings)
+    gone = build_fault_event(settings, "INHIBITED", "the safety zones service is gone: the state is not confirmed")
+    publisher = MqttFaultPublisher(settings, will=(settings.topic, json.dumps(gone, sort_keys=True).encode("utf-8"), settings.retain))
     return FaultEventEmitter(settings, publisher.publish, log=lambda message: print(message, file=sys.stderr, flush=True)), publisher
 
 
@@ -362,6 +365,21 @@ def _is_loopback_address(address: str) -> bool:
         return False
 
 
+def _raise_interrupt(_signum: int, _frame: object) -> None:
+    raise KeyboardInterrupt
+
+
+def _install_sigterm():  # noqa: ANN202
+    """`systemctl stop` sends SIGTERM, which would end Python without the closing steps (SAFE_STOP in the cell file). It is taken as Ctrl-C. None outside the main thread."""
+    if threading.current_thread() is not threading.main_thread():
+        return None
+    return signal.signal(signal.SIGTERM, _raise_interrupt)
+
+
+# The blind time of the chain with the factory values: age of the last look (1 s), period of the observer (0.3 s), age of the verdict in the bridge (1 s), heartbeat (1 s).
+FACTORY_BLIND_TIME_S = 3.3
+
+
 def _run_serve(args: argparse.Namespace) -> int:
     addr, port = args.addr, args.port
     zone_set = None
@@ -397,6 +415,12 @@ def _run_serve(args: argparse.Namespace) -> int:
         elif args.zones_signature_file:
             print("[safety-zones] fatal: --zones-signature-file needs --zones-key-file", file=sys.stderr)
             return 2
+    separation = zone_set.separation if zone_set is not None else None
+    if separation is not None and separation.total_stop_time_s < FACTORY_BLIND_TIME_S:
+        print(
+            f"[safety-zones] WARNING: separation.total_stop_time_s is {separation.total_stop_time_s:g}s, less than the {FACTORY_BLIND_TIME_S:g}s this chain can be blind with the "
+            "factory values before a stop begins (docs/SEPARATION.md): the distance computed from it is too short"
+        )
     stateful: StatefulSettings | None = None
     if args.stateful or (args.zones_file and _stateful_enabled_in(args.zones_file)):
         try:
@@ -455,6 +479,12 @@ def _run_serve(args: argparse.Namespace) -> int:
     except (ZoneOccupancyConfigError, OSError, ValueError) as exc:
         print(f"[safety-zones] fatal: invalid zoneOccupancy settings: {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
+    if occupancy_runtime is not None and zone_set is not None:
+        try:
+            check_zone_ids(tuple(zone.zone_id for zone in zone_set.zones))
+        except ZoneOccupancyConfigError as exc:
+            print(f"[safety-zones] fatal: invalid zoneOccupancy settings: {exc}", file=sys.stderr)
+            return 2
     trigger_client = None
     try:
         trigger_client = _start_record_trigger(args.zones_file)
@@ -638,12 +668,15 @@ def _run_serve(args: argparse.Namespace) -> int:
     if identity_key is not None:
         print("[safety-zones] tokens of HYDRA-UMC-SERVER accepted: every route needs an identity, and a viewer may read but not change")
     server.start_watcher()
+    previous_sigterm = _install_sigterm()
     try:
         server.health_open = health_open_requested(args.health_open)
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        if can_runtime is not None:
+            can_runtime[1].stop()  # the heartbeat first: a service that is closing must not say it is well
         if armor_runtime is not None:
             armor_runtime[1].stop()
         if droid_runtime is not None:
@@ -651,10 +684,18 @@ def _run_serve(args: argparse.Namespace) -> int:
                 droid_runtime[2].stop()
             else:
                 droid_runtime[1].stop()
-        if fault_runtime is not None:
-            fault_runtime[1].stop()
         if cell_state_writer is not None:
             cell_state_writer.stop()
+        if occupancy_runtime is not None:
+            occupancy_runtime[1].stop()
+        if fault_runtime is not None:
+            fault_runtime[1].stop()
+        if can_runtime is not None:
+            shutdown = getattr(getattr(can_runtime[1], "_bus", None), "shutdown", None)
+            if callable(shutdown):
+                shutdown()
+        if previous_sigterm is not None:
+            signal.signal(signal.SIGTERM, previous_sigterm)
         server.server_close()
         print("[safety-zones] shutting down")
     return 0
@@ -769,7 +810,8 @@ def build_parser() -> argparse.ArgumentParser:
     serve_parser.add_argument(
         "--state-max-age-seconds",
         type=float,
-        default=float(os.environ.get("SAFETY_ZONES_STATE_MAX_AGE_S", "").strip() or DEFAULT_STATE_MAX_AGE_S),
+        # a text, so that a bad value of the variable is reported by `serve` alone (argparse converts it only there) with exit status 2
+        default=os.environ.get("SAFETY_ZONES_STATE_MAX_AGE_S", "").strip() or str(DEFAULT_STATE_MAX_AGE_S),
         help="how long GET /state serves a verdict that no check renewed before it answers INHIBITED (default 5; 0 never expires it). "
              "In stateful mode the state_ttl_s of the zones file is the limit",
     )

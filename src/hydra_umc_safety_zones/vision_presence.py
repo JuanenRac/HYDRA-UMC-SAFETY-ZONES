@@ -19,6 +19,7 @@ standard library; the checks of the contract are written here so that the servic
 """
 from __future__ import annotations
 
+import http.client
 import json
 import urllib.error
 import urllib.request
@@ -122,7 +123,7 @@ def fetch_presence(settings: VisionPresenceSettings, opener: Any = None) -> Pres
             body = response.read(MAX_BODY_BYTES + 1)
     except urllib.error.HTTPError as error:
         return PresenceReading(UNKNOWN, reason=f"the node answered {error.code}")
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, http.client.HTTPException) as error:
         return PresenceReading(UNKNOWN, reason=f"the node cannot be read: {type(error).__name__}")
     if len(body) > MAX_BODY_BYTES:
         return PresenceReading(UNKNOWN, reason="the answer is too large")

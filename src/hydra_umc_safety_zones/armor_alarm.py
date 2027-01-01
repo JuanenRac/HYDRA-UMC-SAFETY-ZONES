@@ -437,6 +437,9 @@ class ArmorAlarmGate:
             node.fault = None
             if seq is not None:
                 node.last_seq = seq
+            silent = node.received_at is not None and mono_now - node.received_at > self.settings.max_age_s
+            if silent:
+                node.clear_since = None  # a silence restarts the wait before the inhibition is lifted
             node.timestamp_ms = stamp
             node.received_at = mono_now
             node.phase = sdk["armor_phase"]
