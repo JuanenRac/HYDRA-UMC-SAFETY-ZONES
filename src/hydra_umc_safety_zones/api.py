@@ -846,7 +846,7 @@ class SafetyZonesServer(ThreadingHTTPServer):
     def _is_current(self, response: dict, order: int) -> bool:
         """False for a check that arrived before the one already applied and says something less restrictive. Called with the apply lock held."""
         sdk = response.get("sdkSafetyState")
-        rank = _STATE_RANK.get(sdk.get("state") if isinstance(sdk, dict) else None, _STATE_RANK["INHIBITED"])
+        rank = _STATE_RANK.get(str(sdk.get("state")) if isinstance(sdk, dict) else "", _STATE_RANK["INHIBITED"])
         if order < self._applied_order and rank <= self._applied_rank:
             return False
         self._applied_order = max(order, self._applied_order)
