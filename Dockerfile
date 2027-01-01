@@ -20,7 +20,8 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE.md ./
 COPY src ./src
-RUN pip install --no-cache-dir .
+# with the extras of the CAN stop, of the MQTT inputs and of the asymmetric signature: without them those options cannot start
+RUN pip install --no-cache-dir ".[can,mqtt,ed25519]"
 
 # The service starts only with zones fixed on the machine (and, off loopback, a token): a container is given its zones file
 # (mount it at /etc/hydra-umc-safety-zones/zones.json) and SAFETY_ZONES_TOKEN. Without them it refuses to start and says why.
@@ -32,6 +33,6 @@ RUN useradd --system --create-home --home-dir /home/hydra hydra
 USER hydra
 
 EXPOSE 8108
-HEALTHCHECK --interval=30s --timeout=3s --retries=3 CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8108/stats', timeout=2)" || exit 1
+HEALTHCHECK --interval=30s --timeout=3s --retries=3 CMD python -m hydra_umc_safety_zones.server_identity probe --port 8108 --path /stats || exit 1
 ENTRYPOINT ["hydra-umc-safety-zones"]
 CMD ["serve", "--addr", "0.0.0.0", "--port", "8108"]

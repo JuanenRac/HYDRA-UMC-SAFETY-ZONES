@@ -11,6 +11,8 @@
 - **Inputs:** a size of a detection under another name (`radius`, `radius_m`, `diameter`), a misspelled option of the zones file and a repeated key are refused; zone ids that the occupancy could not publish stop the start (at most 256 zones).
 - A signature with letters outside ASCII, a key file with a byte order mark or in UTF-16, an HTTP answer that is not HTTP, a bad `SAFETY_ZONES_STATE_MAX_AGE_S` and a robot name with a final line break are handled.
 - The `serve` example of the README files starts, and the texts that still said there was no CAN transport, self filter or firmware stop are corrected.
+- `check` grows the zones for the speed limit of `motionLimit`, as the service does.
+- The container image has the CAN, MQTT and Ed25519 extras, and its health check no longer fails when a server identity key protects `/stats`.
 
 ### Added
 

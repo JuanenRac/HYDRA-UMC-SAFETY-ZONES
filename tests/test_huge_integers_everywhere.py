@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 
 from hydra_umc_safety_zones.config import (
+    RobotBodySettings,
     parse_detections,
     parse_robot_body,
     parse_zone_set,
@@ -52,6 +53,7 @@ def with_huge(document: Any, path: tuple) -> Any:
 def check_every_number(document: Any, parse: Any) -> int:
     paths = leaves(document)
     assert paths, "the document has no number to try"
+    parse(document)  # a document the reader refuses as it is would prove nothing about its numbers
     for path in paths:
         try:
             parse(with_huge(document, path))
@@ -65,11 +67,11 @@ def check_every_number(document: Any, parse: Any) -> int:
 ZONES = {
     "zones": [
         {"id": "box", "level": "danger", "min": {"x": 0, "y": 0, "z": 0}, "max": {"x": 2, "y": 2, "z": 2}},
-        {"id": "ball", "level": "warning", "shape": "sphere", "center": {"x": 5, "y": 0, "z": 0}, "radius": 1},
-        {"id": "pipe", "level": "warning", "shape": "cylinder", "center": {"x": 9, "y": 0, "z": 0}, "radius": 1, "height": 2},
+        {"id": "ball", "level": "warning", "shape": "capsule", "start": {"x": 5, "y": 0, "z": 0}, "end": {"x": 5, "y": 1, "z": 0}, "radius": 1},
+        {"id": "pipe", "level": "warning", "shape": "cylinder", "base_center": {"x": 9, "y": 0, "z": 0}, "radius": 1, "height": 2},
     ],
     "calibration": {"version": "c", "source": "manual", "calibrated_at": datetime.now(timezone.utc).date().isoformat(), "max_age_days": 30},
-    "geometry": {"shapes": True, "robot_body": True, "margin_m": 1},
+    "geometry": {"shapes": True, "robot_body": True},
 }
 DETECTIONS = {"objects": [{"id": "p", "position": {"x": 1, "y": 1, "z": 1}, "radiusM": 1, "confidence": 1}]}
 BODY = {"segments": [{"id": "arm", "start": {"x": 0, "y": 0, "z": 1}, "end": {"x": 1, "y": 0, "z": 1}, "radius": 1}]}
@@ -82,7 +84,7 @@ def test_a_huge_integer_in_the_zones_is_never_an_overflow() -> None:
 
 def test_a_huge_integer_in_the_detections_the_body_and_the_observation_is_never_an_overflow() -> None:
     assert check_every_number(DETECTIONS, parse_detections) >= 5
-    assert check_every_number(BODY, lambda document: parse_robot_body(document, None)) >= 7
+    assert check_every_number(BODY, lambda document: parse_robot_body(document, RobotBodySettings(enabled=True))) >= 7
     assert check_every_number(OBSERVATION, parse_observation_status) >= 1
 
 

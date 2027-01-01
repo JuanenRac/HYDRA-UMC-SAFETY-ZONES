@@ -74,7 +74,12 @@ from hydra_umc_safety_zones.stateful import StatefulSettings, parse_stateful_set
 from hydra_umc_safety_zones.armor_alarm import ArmorAlarmConfigError, ArmorAlarmGate, parse_settings as parse_armor_alarm_settings
 from hydra_umc_safety_zones.armor_alarm_mqtt import ArmorAlarmSubscriber
 from hydra_umc_safety_zones.droid_estop import DroidEstopConfigError, DroidEstopGate, DroidSwitch, parse_settings as parse_droid_estop_settings, read_state_file
-from hydra_umc_safety_zones.motion_limit import MotionLimitConfigError, MotionLimitSettings, parse_motion_limit_settings
+from hydra_umc_safety_zones.motion_limit import (
+    MotionLimitConfigError,
+    MotionLimitSettings,
+    effective_tool_velocity_mps,
+    parse_motion_limit_settings,
+)
 from hydra_umc_safety_zones.cell_state_file import CellStateFileConfigError, CellStateFileSettings, CellStateWriter, parse_cell_state_file_settings
 from hydra_umc_safety_zones.record_trigger import RecordTriggerClient, RecordTriggerConfigError, build_client as build_record_trigger, parse_record_trigger_settings
 from hydra_umc_safety_zones.zone_occupancy import ZoneOccupancyConfigError, ZoneOccupancyEmitter, build_publisher as build_occupancy_publisher, parse_zone_occupancy_settings, check_zone_ids
@@ -118,6 +123,8 @@ def _run_check(
 ) -> int:
     try:
         zone_set = load_zone_set(zones_path)
+        # With motionLimit on, the zones grow for the speed limit exactly as the service grows them.
+        tool_velocity_mps = effective_tool_velocity_mps(tool_velocity_mps, None, _motion_limit_settings(zones_path))
         objects = load_detections(detections_path)
         # A body file with the feature switched off is refused, never ignored (parse_robot_body raises).
         robot_body = (
