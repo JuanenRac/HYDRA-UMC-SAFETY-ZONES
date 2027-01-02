@@ -74,7 +74,7 @@ def test_a_plain_start_warns_that_the_request_decides_the_zones_and_shuts_down_c
     assert "bearer token" not in out
     assert "tool arms on" not in out and "holds on" not in out
     assert Built.server is not None
-    assert Built.server.holds is None if hasattr(Built.server, "holds") else True
+    assert Built.server.holds is None
 
 
 def test_a_zones_file_is_announced_with_its_hash(tmp_path, capsys) -> None:
@@ -212,4 +212,5 @@ def test_the_version_is_read_from_the_installed_metadata_or_says_it_is_not_insta
     def missing(name):
         raise safety_main.PackageNotFoundError(name)
     monkeypatch.setattr(safety_main, "version", missing)
+    monkeypatch.setattr(safety_main, "_manifest_version", lambda: None)
     assert safety_main.get_version().startswith("0.0.0-dev")

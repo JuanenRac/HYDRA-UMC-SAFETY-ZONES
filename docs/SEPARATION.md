@@ -51,6 +51,8 @@ Every answer of `POST /check`, and the held verdict of `GET /state`, carries an 
 
 `status` is the worst of the zones (unsafe, then not evaluated, then safe). A zone grows by `max(linear margin, S)` as before, so the model can only make a zone larger, and the distance the tool itself travels (`v * T`, and `v^2 / 2a` with `tool_deceleration_mps2`) is added when a tool velocity is sent. The reported `distanceM` is `S` for a still tool.
 
+The zones grow by 10 m at most. When the figures ask for more, a zone with nothing inside is `not_evaluated`, not safe.
+
 ## What a consumer does
 
 **Not evaluated does not release.** A consumer that needs the separation distance (the semantic planner gate, Studio) must proceed only on `status == "evaluated_safe"`, and treat `not_evaluated` and a missing `separation` field the same way as `evaluated_unsafe`.

@@ -11,7 +11,7 @@ It is **off by default**. Switch it on in the zones file (it needs `pip install 
 
 The message is `{"occupied": ["press-1"], "observed_at": <milliseconds>}`, the format the AMR bridge reads. A zone is occupied while a breach of any level names it in a verdict of `POST /check`.
 
-- It is **not retained**: an occupancy left on the broker by a service that has died would be believed for ever. A reader treats a message older than its own maximum age as unknown, so the message is repeated every `refreshS` seconds while the service runs, and a change goes out at once.
+- `"publishUnknown": true` (off by default) sends `{"occupied": [], "known": false, ...}` when a verdict does not say what is occupied, so the reader does not wait for the last message to age out.\n- It is **not retained**: an occupancy left on the broker by a service that has died would be believed for ever. A reader treats a message older than its own maximum age as unknown, so the message is repeated every `refreshS` seconds while the service runs, and a change goes out at once.
 - A verdict whose breaches cannot be read publishes nothing: an unknown occupancy is never published as free.
 - It only observes. It never changes a verdict, never blocks a request, and a broker that does not answer costs nothing (the failure is counted and printed once).
 - Every value is in the file, none in the code. A broker that is not on this machine needs `"internal": true`; `tls` and `caFile` are available. The credentials are read from files and never printed. The topic must be under `hydra/safety/`.

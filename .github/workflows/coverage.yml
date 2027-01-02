@@ -3,7 +3,7 @@
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 # GPL-3.0-or-later - see LICENSE
 #
-# Measures the line and branch coverage of src/ with the whole test suite and fails when it falls under the floor (92 %).
+# Measures the line and branch coverage of src/ with the whole test suite and fails when it falls under the floor (96 %).
 # =============================================================================
 name: Coverage floor
 

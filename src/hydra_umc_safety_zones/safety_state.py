@@ -179,7 +179,7 @@ def evaluate_safety(
     except RobotBodyError as exc:
         return SafetyEvaluation(SafetyState.INHIBITED, f"robot body refused: {exc}")
     worst = worst_level_per_object(breaches)
-    separation = separation_report(zone_set, breaches)
+    separation = separation_report(zone_set, breaches, tool_velocity_mps)
 
     danger_objects = sorted(oid for oid, level in worst.items() if level is ZoneLevel.DANGER)
     if danger_objects:
@@ -198,7 +198,8 @@ def evaluate_safety(
         empty = [z["zone"] for z in separation["zones"] if z["verdict"] == "not_evaluated"]
         return SafetyEvaluation(
             SafetyState.INHIBITED,
-            f"separation distance not evaluated for zone(s) {empty}: K, T and C are not configured (the zones file requires them)",
+            f"separation distance not evaluated for zone(s) {empty}: "
+            + ("over the ceiling the zones can grow (see separation.zones)" if any("m is over the" in z["reason"] for z in separation["zones"]) else "K, T and C are not configured (the zones file requires them)"),
             separation=separation,
         )
 

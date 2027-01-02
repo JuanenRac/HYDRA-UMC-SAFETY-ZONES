@@ -36,9 +36,6 @@ hard-coded; every value is in the `armorAlarm` object:
 | `requireSignature` | `true` | the state must be signed by A.R.M.O.R.; an unsigned or wrongly signed one is refused, counted and audited (see below) |
 | `signatureKeyFile` | `""` | the file with the key of the installation (64 hex characters), outside every repository; needed while `requireSignature` is on |
 | `signatureMaxSkewS` | `300` | seconds the `seq` of a signed state may differ from the clock of this machine (`0`: not checked) |
-| `requireSignature` | `true` | the state must be signed by A.R.M.O.R.; an unsigned or wrongly signed one is refused, counted and audited (see below) |
-| `signatureKeyFile` | `""` | the file with the key of the installation (64 hex characters), outside every repository; needed while `requireSignature` is on |
-| `signatureMaxSkewS` | `300` | seconds the `seq` of a signed state may differ from the clock of this machine (`0`: not checked) |
 
 The conversion is the one of `armor_alarm_to_safety_state` in HYDRA-UMC-SDK (`docs/ARMOR_ALIGNMENT.md`), kept here without importing the SDK; a test compares
 the two when the SDK is next to this repository.
@@ -51,17 +48,6 @@ the two when the SDK is next to this repository.
   as such and, by default, inhibits.
 - **Lifting.** Only when the panel itself says "no alarm" and `hysteresisS` seconds pass with nothing else: a new alarm, a corrupt message, a contradiction or
   silence restarts the wait. The very first "no alarm" after the start also waits.
-- **Who sent it.** While `requireSignature` is on (the default whenever the reading is enabled) a state must carry `seq` and `sig`, the HMAC-SHA256 that
-  A.R.M.O.R. makes with the key of the installation over `armor-alarm-state|node_id|timestamp_ms|phase|mode|siren|locked_out|commands_enabled|open_zones|zones|seq`
-  (the format and the shared test vectors are in ARMOR-COMMON, `docs/CONTRACTS.md`; the copy of the vectors here is `tests/data/`). A state with no signature, a wrong
-  one, a `seq` that does not go up for that panel, a `seq` far from the clock of this machine, or no key to check it with, is **refused**: it is counted by reason
-  (`unsigned`, `invalid`, `replay`, `skew`, `key`, `malformed`; they are in the answer as `armorAlarm.signature`), audited (the first one, and then one line a
-  minute per panel and reason with how many were left out), and it changes nothing: it does not refresh the liveness of the panel and it can never lift an
-  inhibition. A panel that is only heard through refused messages is `unknown`, which inhibits (`unknownInhibits`, true by default). The server of A.R.M.O.R.
-  signs a copy of each state it hears when its setting `server.alarm_state_signature` is on, and publishes it on the same topic: the unsigned messages of the
-  panel itself are then refused here, as many as it sends, with a line of audit a minute. The key is read from `signatureKeyFile` (again when the file changes),
-  copied by hand from the server of A.R.M.O.R. (its file `alarm-state.key`), and is never printed, logged or shown. With `requireSignature` off the old
-  behaviour stays (the internal broker and the `nodes` list are then what limits who is believed).
 - **Who sent it.** While `requireSignature` is on (the default whenever the reading is enabled) a state must carry `seq` and `sig`, the HMAC-SHA256 that
   A.R.M.O.R. makes with the key of the installation over `armor-alarm-state|node_id|timestamp_ms|phase|mode|siren|locked_out|commands_enabled|open_zones|zones|seq`
   (the format and the shared test vectors are in ARMOR-COMMON, `docs/CONTRACTS.md`; the copy of the vectors here is `tests/data/`). A state with no signature, a wrong

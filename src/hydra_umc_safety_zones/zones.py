@@ -117,11 +117,15 @@ class SeparationModel:
         """The distance, in meters, the zones must grow by for a tool moving at ``tool_velocity_mps`` (finite, not negative)."""
         if not is_finite(tool_velocity_mps) or tool_velocity_mps < 0:
             raise ValueError(f"tool_velocity_mps must be a finite number that is not negative, got {tool_velocity_mps!r}")
+        return min(self.required_m(tool_velocity_mps), SEPARATION_MARGIN_MAX_M)
+
+    def required_m(self, tool_velocity_mps: float) -> float:
+        """The distance the figures ask for, without the ceiling the zones are grown with."""
         distance = self.approach_speed_mps * self.total_stop_time_s + self.intrusion_distance_m
         distance += tool_velocity_mps * self.total_stop_time_s
         if self.tool_deceleration_mps2 is not None:
             distance += tool_velocity_mps**2 / (2.0 * self.tool_deceleration_mps2)
-        return min(distance, SEPARATION_MARGIN_MAX_M)
+        return distance
 
 
 def parse_separation_model(data: object) -> SeparationModel:

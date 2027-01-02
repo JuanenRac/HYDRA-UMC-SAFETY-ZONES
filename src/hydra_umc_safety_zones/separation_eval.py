@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from hydra_umc_safety_zones.breach import Breach
-from hydra_umc_safety_zones.zones import SeparationModel, ZoneSet
+from hydra_umc_safety_zones.zones import SEPARATION_MARGIN_MAX_M, SeparationModel, ZoneSet
 
 
 class SeparationVerdict(str, Enum):
@@ -53,7 +53,7 @@ def model_for_zone(zone_set: ZoneSet, zone) -> tuple[SeparationModel | None, tup
     return None, zone_set.separation_missing, "machine"
 
 
-def evaluate_separation(zone_set: ZoneSet, scaled_breaches: tuple[Breach, ...]) -> tuple[ZoneSeparation, ...]:
+def evaluate_separation(zone_set: ZoneSet, scaled_breaches: tuple[Breach, ...], tool_velocity_mps: float | None = None) -> tuple[ZoneSeparation, ...]:
     """One entry per zone. ``scaled_breaches`` are the breaches against the zones already grown by their own S (collect_breaches)."""
     breached = {b.zone_id for b in scaled_breaches}
     out: list[ZoneSeparation] = []
@@ -65,6 +65,11 @@ def evaluate_separation(zone_set: ZoneSet, scaled_breaches: tuple[Breach, ...]) 
             out.append(ZoneSeparation(zone.zone_id, SeparationVerdict.NOT_EVALUATED, f"not evaluated: {where}; empty: {names}"))
             continue
         distance = model.margin_m(0.0)
+        required = model.required_m(tool_velocity_mps or 0.0)
+        if zone.zone_id not in breached and required > SEPARATION_MARGIN_MAX_M:
+            # the zone was grown only up to the ceiling: nothing was looked at beyond it, so "clear" cannot be said
+            out.append(ZoneSeparation(zone.zone_id, SeparationVerdict.NOT_EVALUATED, f"not evaluated: S={required:.3f} m is over the {SEPARATION_MARGIN_MAX_M:g} m the zones can grow ({origin} figures)"))
+            continue
         if zone.zone_id in breached:
             out.append(ZoneSeparation(zone.zone_id, SeparationVerdict.EVALUATED_UNSAFE, f"an object is inside the zone grown by S={distance:.3f} m ({origin} figures)", distance))
         else:
@@ -82,9 +87,9 @@ def overall_separation(zones: tuple[ZoneSeparation, ...]) -> SeparationVerdict:
     return SeparationVerdict.EVALUATED_SAFE
 
 
-def separation_report(zone_set: ZoneSet, scaled_breaches: tuple[Breach, ...]) -> dict:
+def separation_report(zone_set: ZoneSet, scaled_breaches: tuple[Breach, ...], tool_velocity_mps: float | None = None) -> dict:
     """The optional ``separation`` field of an answer: overall verdict, whether the zones file requires it, and the zones."""
-    zones = evaluate_separation(zone_set, scaled_breaches)
+    zones = evaluate_separation(zone_set, scaled_breaches, tool_velocity_mps)
     return {
         "status": overall_separation(zones).value,
         "required": zone_set.separation_required,

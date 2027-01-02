@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- A separation distance over the 10 m the zones can grow is `not_evaluated`, not `evaluated_safe`.
+- A copy of the sources alone, as installed on a device, reports its version from the project manifest.
+- Repeated rows and a repeated paragraph in the house alarm document, and a step of the bench tests, are corrected.
 - **A late or crossed check no longer replaces a stop:** a `READY` of an earlier `/check` that ends after a newer stop is not applied, and the word of the cell state file is computed and written as one step.
 - **Stopping and expiring reach the bridges:** SIGTERM closes the service in order (`SAFE_STOP`, heartbeat first), and the expiry of a stateful verdict is written to the cell state file and published.
 - **Fault events:** the first verdict of a run is published (a `READY` clears what an earlier run left), a lost `cleared` is sent again, there is a last will, and at most 20 messages wait while the broker is down (zone occupancy goes with quality of service 0).
@@ -16,6 +19,10 @@
 
 ### Added
 
+- Optional latch of the stop: `serve --stop-latch` keeps `SAFE_STOP` after a danger until `POST /rearm`. Off by default.
+- Optional `zoneOccupancy.publishUnknown` says `known: false` when the occupancy is not known. Off by default.
+- `GET /stats` says `estopTransport` (`can` or `none`).
+- More tests of `serve` as a whole, SIGTERM, simultaneous checks, a broker that is down and the age of the cell state word.
 - `/check` answers `estopTransport` (`can` or `none`), `GET /state` lists the holds in force, and `serve` warns when `total_stop_time_s` is below the blind time of the chain (3.3 s).
 - The documents say what is stopped and what is only refused, that a warning zone stops too and that the service is ready again by itself.
 
