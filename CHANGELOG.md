@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.3.2] - Optional stop latch and stricter checks
+
 ### Fixed
 
 - A separation distance over the 10 m the zones can grow is `not_evaluated`, not `evaluated_safe`.
