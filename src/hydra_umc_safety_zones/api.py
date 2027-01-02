@@ -32,6 +32,7 @@ from urllib.parse import urlparse
 
 from .estop import EStopRequest
 from .health_route import HealthRouteMixin
+from .stop_latch import StopLatch
 from .host_guard import HostGuardMixin
 from .hold import HoldDenied, HoldError, HoldRegistry, parse_hold_request
 from .tool_arms import ToolArmError, ToolArmLimitError, ToolArmRegistry, parse_tool_arm_report
@@ -139,12 +140,15 @@ class Handler(HostGuardMixin, HealthRouteMixin, MetricsHandlerMixin, BaseHTTPReq
             self._write_unauthorized()  # with the identity of the SERVER on, not even the health path is open
             return
         if path == "/stats":
-            _write_json(self, 200, {"role": self.server.role})
+            # "estopTransport": where a stop request goes; "none" means it is only recorded
+            _write_json(self, 200, {"role": self.server.role, "estopTransport": "can" if self.server.estop_requester is not None else "none"})
         elif path == "/state":
             if not self._authorized():
                 self._write_unauthorized()
                 return
             verdict = self.server.last_verdict()
+            if verdict is not None and (self.server.stop_latch is not None and self.server.stop_latch.latched):
+                verdict = {**verdict, "stopLatched": True}
             if verdict is None:
                 # No verdict yet: a consumer must read this as "not confirmed safe", never as READY.
                 _write_json(self, 404, {"error": "no safety verdict has been reached yet"})
@@ -257,7 +261,7 @@ class Handler(HostGuardMixin, HealthRouteMixin, MetricsHandlerMixin, BaseHTTPReq
             if not self._observer_authorized():
                 self._write_unauthorized()
                 return
-        elif (self.server.identity_key is not None or path in ("/check", "/hold", "/tool-arms", "/settings/droid-estop") or (path == "/heartbeat" and self.server.monitor is not None)) and not self._authorized():
+        elif (self.server.identity_key is not None or path in ("/check", "/hold", "/rearm", "/tool-arms", "/settings/droid-estop") or (path == "/heartbeat" and self.server.monitor is not None)) and not self._authorized():
             self._write_unauthorized()
             return
         try:
@@ -272,6 +276,9 @@ class Handler(HostGuardMixin, HealthRouteMixin, MetricsHandlerMixin, BaseHTTPReq
             return
         if path == "/heartbeat" and self.server.monitor is not None:
             self._handle_heartbeat(body)
+            return
+        if path == "/rearm" and self.server.stop_latch is not None:
+            self._handle_rearm(body)
             return
         if path == "/hold" and self.server.holds is not None:
             self._handle_hold(body)
@@ -336,6 +343,26 @@ class Handler(HostGuardMixin, HealthRouteMixin, MetricsHandlerMixin, BaseHTTPReq
         if changed and self.server.droid_gate is not None:
             self.server.droid_gate._audit("switch-by", f"changed by {by}")  # noqa: SLF001
         _write_json(self, 200, {**self._droid_switch_view(), "changed": changed})
+
+    def _handle_rearm(self, body: dict) -> None:
+        """Lift the latched stop. An administrator only (the token of the service counts as one), with a confirmation."""
+        latch = self.server.stop_latch
+        assert latch is not None
+        if self.server.identity_key is None and not self.server.token:
+            _write_error(self, 403, "a rearm needs a credential: start the service with the identity of the server or a token")
+            return
+        identity = getattr(self, "identity", None)
+        if identity is not None and identity.role != "admin":
+            _write_error(self, 403, "only an administrator may rearm")
+            return
+        if not isinstance(body, dict) or body != {"confirm": True} or body["confirm"] is not True:
+            _write_json(self, 400, {"error": "rearming needs the body {\"confirm\": true}", "code": "CONFIRMATION_REQUIRED"})
+            return
+        refusal = latch.rearm(self.server.clock(), self.server.clear_max_age_s())
+        if refusal is not None:
+            _write_json(self, 409, {"error": f"not rearmed: {refusal}", "stopLatched": True})
+            return
+        _write_json(self, 200, {"stopLatched": False})
 
     def _handle_hold(self, body: dict) -> None:
         """Hold (or release) one robot. Never without a credential; a stop request leaves only when the operator turned that on."""
@@ -624,6 +651,7 @@ class SafetyZonesServer(ThreadingHTTPServer):
     health_open: bool = False  # GET /health answers only when the operator opens it (health_route.py)
     state_max_age_s: float = DEFAULT_STATE_MAX_AGE_S  # how long GET /state serves a verdict that nothing renews; 0 keeps it for ever
     observer_token: str | None = None  # when set, only it (or an administrator of the server) may use POST /check and /heartbeat
+    stop_latch: StopLatch | None = None  # a danger stays a stop until POST /rearm, only with --stop-latch (stop_latch.py)
     holds: HoldRegistry | None = None  # POST /hold and GET /holds exist only when the operator started the service with --hold (hold.py)
     tool_arms: ToolArmRegistry | None = None  # POST /tool-arms and GET /tool-arms exist only when the operator started the service with --tool-arms (tool_arms.py)
     hold_actuate: bool = False  # a hold also hands a stop request to the requester only with --hold-actuate
@@ -743,6 +771,9 @@ class SafetyZonesServer(ThreadingHTTPServer):
                 response = {**expired, "breaches": [], "estopRequests": []}
                 self._sign(response)
                 with self._apply_lock:
+                    if self.stop_latch is not None:
+                        self.stop_latch.apply(response, now)
+                        self._sign(response)
                     self._remember_verdict(response)
                     # the expiry is news for the broker and for the file the bridges read, not only for GET /state
                     if self.fault_emitter is not None:
@@ -785,12 +816,21 @@ class SafetyZonesServer(ThreadingHTTPServer):
         age = self.clock() - reached
         if 0 <= age <= limit:
             return record
+        if self.stop_latch is not None and self.stop_latch.latched:
+            # an old verdict is "not confirmed"; a latched stop stays a stop
+            return record
         evaluation = SafetyEvaluation(SafetyState.INHIBITED, f"the last verdict is more than {limit:g}s old and nothing renewed it - the state is not confirmed")
         expired: dict = {"sdkSafetyState": to_sdk_safety_state(evaluation), "reason": evaluation.reason}
         self._sign(expired)
         if record.get("configSha256"):
             expired["configSha256"] = record["configSha256"]
         return expired
+
+    def clear_max_age_s(self) -> float:
+        """Seconds a verdict stays current: the time to live of the stateful mode, else that of GET /state (0: for ever)."""
+        if self.monitor is not None:
+            return self.monitor.settings.state_ttl_s
+        return self.state_max_age_s
 
     def _sign(self, response: dict) -> None:
         """Adds `sdkSafetyStateSignature` to a verdict when the service signs; a signing that fails leaves the verdict unsigned, which a consumer reads as INHIBITED."""
@@ -855,8 +895,10 @@ class SafetyZonesServer(ThreadingHTTPServer):
 
     def log_decision(self, response: dict, order: int | None = None) -> None:
         """Remember the verdict for GET /state and, when a destination is set, append one JSON line (state, reason, configuration hash, counts); never raises."""
-        self._sign(response)
         with self._apply_lock:
+            if self.stop_latch is not None:
+                self.stop_latch.apply(response, self.clock())
+            self._sign(response)
             if self._is_current(response, self.next_order() if order is None else order):
                 self._remember_verdict(response)
                 if self.fault_emitter is not None:

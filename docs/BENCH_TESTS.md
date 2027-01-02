@@ -19,7 +19,7 @@ Every test below is **not executed**. The emergency-stop request (the TRIP of id
 |---|------|-----------------|--------|
 | 1 | Start the service with the heartbeat on and a READY verdict. | The logger sees one frame per period with the identifier and the 8 bytes of `can_estop.json`. | not executed |
 | 2 | Make the verdict stale (stop the source of the state). | The heartbeat stops within one period after the verdict ages out. | not executed |
-| 3 | Make the verdict not READY. | The heartbeat stops at once and the E-STOP request frame is sent. | not executed |
+| 3 | Make the verdict not READY. | The heartbeat stops at once; with a danger verdict the E-STOP request frame is also sent. | not executed |
 | 4 | Unplug the adapter while the heartbeat runs. | The send is reported as `estopTransportError`, never as sent; the service stays up. | not executed |
 | 5 | Restore the bus and the verdict. | The heartbeat resumes only after a fresh READY. | not executed |
 | 6 | With the firmware listening, repeat steps 1 to 3. | The firmware stops its actuators when the heartbeat stops and on the request frame; record the delay measured on the bus. | not executed |

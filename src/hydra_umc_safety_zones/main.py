@@ -28,6 +28,7 @@ import sys
 
 from .config_access import DEFAULT_ZONES_FILE, LEGACY_ZONES_FILE, check_access, diagnose_access, ensure_directory, group_exists, migrate_legacy_zones
 from .health_route import health_open_requested
+from .stop_latch import DEFAULT_MIN_CLEAR_S, StopLatch
 from .hold import HoldRegistry
 from .tool_arms import ToolArmRegistry
 from .server_identity import identity_key_from
@@ -105,7 +106,17 @@ def get_version() -> str:
     try:
         return version(DIST_NAME)
     except PackageNotFoundError:
-        return "0.0.0-dev (package not installed - run build.sh/build.bat first)"
+        return _manifest_version() or "0.0.0-dev (package not installed - run build.sh/build.bat first)"
+
+
+def _manifest_version() -> str | None:
+    """The version of the project manifest that sits next to ``src`` where only the sources were copied (an installed device), or None."""
+    try:
+        manifest = json.loads((Path(__file__).resolve().parents[2] / "hydra-umc.project.json").read_text(encoding="utf-8"))
+        version_text = manifest["version"]
+    except (OSError, ValueError, KeyError, TypeError, IndexError):
+        return None
+    return version_text if isinstance(version_text, str) and version_text else None
 
 
 # Exit status when the input could not be read or understood at all. It is
@@ -549,6 +560,14 @@ def _run_serve(args: argparse.Namespace) -> int:
         server.holds = HoldRegistry()
         server.hold_actuate = bool(args.hold_actuate)
         print(f"[safety-zones] holds on: POST /hold records a hold{' and requests a stop' if server.hold_actuate else ' (recorded only; --hold-actuate would also request a stop)'}")
+    if args.stop_latch:
+        try:
+            server.stop_latch = StopLatch(args.stop_latch_min_clear_s)
+        except ValueError as exc:
+            print(f"[safety-zones] fatal: {exc}", file=sys.stderr)
+            server.server_close()
+            return 2
+        print(f"[safety-zones] stop latch on: a danger stays a stop until POST /rearm, after {server.stop_latch.min_clear_s:g} s clear")
     if args.tool_arms:
         server.tool_arms = ToolArmRegistry(server.clock)
         print("[safety-zones] tool arms on: POST /tool-arms records the arm state of a tool, GET /tool-arms lists it (recorded only; no stop is requested)")
@@ -864,6 +883,18 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         default=os.environ.get("SAFETY_ZONES_HOLD_ACTUATE", "") in ("1", "true", "yes"),
         help="with --hold, a hold also hands a stop request to the CAN requester (needs --can-estop-config; off by default, a hold is then only recorded)",
+    )
+    serve_parser.add_argument(
+        "--stop-latch",
+        action="store_true",
+        default=os.environ.get("SAFETY_ZONES_STOP_LATCH", "") in ("1", "true", "yes"),
+        help="a danger stays a stop until POST /rearm with {\"confirm\": true} (off by default: the service is ready again with the first clear verdict)",
+    )
+    serve_parser.add_argument(
+        "--stop-latch-min-clear-s",
+        type=float,
+        default=os.environ.get("SAFETY_ZONES_STOP_LATCH_MIN_CLEAR_S") or str(DEFAULT_MIN_CLEAR_S),
+        help="with --stop-latch, the seconds the checks must have been clear before a rearm is accepted (default 2)",
     )
     serve_parser.add_argument(
         "--tool-arms",

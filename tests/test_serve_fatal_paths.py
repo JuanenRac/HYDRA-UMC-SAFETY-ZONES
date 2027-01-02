@@ -87,7 +87,7 @@ def test_a_block_switched_on_with_nonsense_settings_is_refused(tmp_path: Path, c
 
 
 def test_a_stateful_run_with_nonsense_settings_is_refused(tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
-    path = zones_file(tmp_path, stateful={"enabled": True, "clear_after_s": "never", "hold_s": -3})
+    path = zones_file(tmp_path, stateful={"enabled": True, "heartbeat_ttl_s": "never", "state_ttl_s": -3})
     assert serve("--zones-file", str(path)) == 2
     assert "fatal" in capsys.readouterr().err
 

@@ -297,7 +297,7 @@ def test_stats() -> None:
     with running_server() as base:
         status, body = _get(f"{base}/stats")
         assert status == 200
-        assert body == {"role": "test role"}
+        assert body == {"role": "test role", "estopTransport": "none"}
 
 
 def test_not_found() -> None:
