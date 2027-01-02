@@ -149,7 +149,7 @@ class ZoneOccupancyEmitter:
                 zones = []
             now = self._clock()
             with self._lock:
-                state = (unknown, zones)
+                state = (unknown, zones or [])
                 if state == self._published and self._last_at is not None and now - self._last_at < self.settings.refresh_s:
                     return
                 previous = (self._published, self._last_at)
